@@ -43,5 +43,5 @@ spec:
     mount: kv
     path: cluster1/kargo-oidc
     clientIdKey: clientID
-    clientSecretKey: clientSecret
+    clientSecretKey: clientSecret  # pragma: allowlist secret -- a key NAME, not a secret
   releaseOnDelete: false
