@@ -1,0 +1,14 @@
+---
+# Fixture: the provider-minio ProviderConfig an objectLock XR reads its
+# endpoint and credentials Secret from. Without it the Workspace (and so the
+# Bucket behind it) renders to nothing.
+apiVersion: minio.crossplane.io/v1
+kind: ProviderConfig
+metadata:
+  name: minio
+spec:
+  minioURL: https://artifacts.platform.sthings-vsphere.labul.sva.de
+  credentials:
+    apiSecretRef:
+      name: minio-crossplane
+      namespace: crossplane-system

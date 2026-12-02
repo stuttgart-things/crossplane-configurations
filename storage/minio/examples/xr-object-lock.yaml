@@ -1,0 +1,17 @@
+---
+# An immutable backup target: object locking on, so Kasten K10 (Location
+# Profile with protectionPeriod) can make its backups WORM. An OpenTofu
+# Workspace creates the locked bucket, provider-minio adopts it.
+apiVersion: storage.stuttgart-things.com/v1alpha1
+kind: MinioBucket
+metadata:
+  name: k10-immutable
+spec:
+  bucketName: k10-immutable
+  objectLock:
+    enabled: true
+  access:
+    - name: writer
+      connectionSecret:
+        name: k10-immutable-writer
+        namespace: crossplane-system

@@ -1,0 +1,134 @@
+---
+apiVersion: storage.stuttgart-things.com/v1alpha1
+kind: MinioBucket
+metadata:
+  name: k10-immutable
+spec:
+  crossplane:
+    resourceRefs:
+    - apiVersion: minio.crossplane.io/v1
+      kind: Policy
+      name: k10-immutable-writer
+    - apiVersion: opentofu.m.upbound.io/v1beta1
+      kind: Workspace
+      name: minio-bucket-k10-immutable
+      namespace: crossplane-system
+status:
+  conditions:
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: WatchCircuitClosed
+    status: "True"
+    type: Responsive
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: ReconcileSuccess
+    status: "True"
+    type: Synced
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    message: 'Unready resources: policy-writer, workspace'
+    reason: Creating
+    status: "False"
+    type: Ready
+---
+apiVersion: minio.crossplane.io/v1
+kind: Policy
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: policy-writer
+    crossplane.io/external-name: k10-immutable-writer
+  labels:
+    crossplane.io/composite: k10-immutable
+  name: k10-immutable-writer
+  ownerReferences:
+  - apiVersion: storage.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MinioBucket
+    name: k10-immutable
+    uid: 2891a636-92ae-5fef-8c9a-f05527921f81
+spec:
+  deletionPolicy: Delete
+  forProvider:
+    allowBucket: k10-immutable
+  providerConfigRef:
+    name: minio
+---
+apiVersion: opentofu.m.upbound.io/v1beta1
+kind: Workspace
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: workspace
+  labels:
+    crossplane.io/composite: k10-immutable
+  name: minio-bucket-k10-immutable
+  namespace: crossplane-system
+  ownerReferences:
+  - apiVersion: storage.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MinioBucket
+    name: k10-immutable
+    uid: 2891a636-92ae-5fef-8c9a-f05527921f81
+spec:
+  forProvider:
+    env:
+    - name: MINIO_USER
+      secretKeyRef:
+        key: AWS_ACCESS_KEY_ID
+        name: minio-crossplane
+    - name: MINIO_PASSWORD
+      secretKeyRef:
+        key: AWS_SECRET_ACCESS_KEY
+        name: minio-crossplane
+    module: |
+      terraform {
+        required_version = ">= 1.5"
+        required_providers {
+          minio = {
+            source  = "aminueza/minio"
+            version = "~> 3.48"
+          }
+        }
+      }
+
+      variable "server" {
+        type = string
+      }
+
+      variable "ssl" {
+        type = bool
+      }
+
+      variable "bucket" {
+        type = string
+      }
+
+      variable "region" {
+        type = string
+      }
+
+      # Credentials from MINIO_USER / MINIO_PASSWORD (env below).
+      provider "minio" {
+        minio_server = var.server
+        minio_ssl    = var.ssl
+        minio_region = var.region
+      }
+
+      resource "minio_s3_bucket" "this" {
+        bucket         = var.bucket
+        object_locking = true
+        force_destroy  = false
+      }
+    source: Inline
+    varmap:
+      bucket: k10-immutable
+      region: us-east-1
+      server: artifacts.platform.sthings-vsphere.labul.sva.de
+      ssl: true
+  managementPolicies:
+  - Observe
+  - Create
+  - Update
+  - LateInitialize
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: s3

@@ -1,0 +1,37 @@
+---
+# The Workspace has created the locked bucket: Ready. Only now is the
+# provider-minio Bucket composed, with the claim annotation.
+apiVersion: opentofu.m.upbound.io/v1beta1
+kind: Workspace
+metadata:
+  name: minio-bucket-k10-immutable
+  namespace: crossplane-system
+  annotations:
+    crossplane.io/composition-resource-name: workspace
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: Available
+    - type: Synced
+      status: "True"
+      reason: ReconcileSuccess
+---
+apiVersion: minio.crossplane.io/v1
+kind: Bucket
+metadata:
+  name: k10-immutable
+  annotations:
+    crossplane.io/composition-resource-name: bucket
+    crossplane.io/external-name: k10-immutable
+    minio.crossplane.io/lock: claimed
+status:
+  atProvider:
+    bucketName: k10-immutable
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: Available
+    - type: Synced
+      status: "True"
+      reason: ReconcileSuccess

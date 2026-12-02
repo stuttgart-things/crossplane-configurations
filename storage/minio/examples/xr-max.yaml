@@ -12,6 +12,13 @@ spec:
   bucketName: schmetterpause-cnpg
   region: us-east-1
   deletionPolicy: DeleteIfEmpty
+  # Off here: xr-object-lock.yaml covers the locked path (its Workspace gates
+  # the Bucket, which would hide the Bucket from this snapshot).
+  objectLock:
+    enabled: false
+    providerConfigRef:
+      name: s3
+      kind: ClusterProviderConfig
   bucketPolicy: |
     {"Version":"2012-10-17","Statement":[{"Effect":"Deny","Principal":{"AWS":["*"]},"Action":["s3:DeleteBucket"],"Resource":["arn:aws:s3:::schmetterpause-cnpg"]}]}
   access:

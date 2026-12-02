@@ -52,6 +52,54 @@ Policies and users are deleted in every case: they are access, not data.
 Verified on a lab MinIO — deleting a default XR left the bucket and removed its
 user.
 
+## Object lock (immutable buckets)
+
+`spec.objectLock.enabled: true` creates the bucket with **S3 object locking**
+(WORM) -- the target for immutable backups, e.g. a Kasten K10 Location Profile
+with `protectionPeriod`, or Velero.
+
+```yaml
+apiVersion: storage.stuttgart-things.com/v1alpha1
+kind: MinioBucket
+metadata:
+  name: k10-immutable
+spec:
+  objectLock:
+    enabled: true
+  access:
+    - name: writer
+```
+
+MinIO enables object locking -- and with it versioning -- **only when the
+bucket is created**, and provider-minio (v0.4.5) has no field for it. So the
+locked path composes differently:
+
+1. An OpenTofu `Workspace` (`aminueza/minio`, `object_locking = true`) creates
+   the bucket. It runs in the namespace of the provider-minio ProviderConfig's
+   credentials Secret and reuses its keys (`MINIO_USER`/`MINIO_PASSWORD` from
+   `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY`); the endpoint is the
+   ProviderConfig's `minioURL`. Nothing is restated on the XR.
+2. Only once that Workspace is Ready is the provider-minio `Bucket` composed,
+   with provider-minio's claim annotation `minio.crossplane.io/lock: claimed`,
+   so it adopts the existing bucket instead of failing with *bucket already
+   exists*. Composing both at once would race on who creates the bucket first.
+3. Policies, users and `status.share` as usual; `status.share.objectLock` is
+   `true`.
+
+Notes:
+
+- **Fixed at creation.** The XRD refuses a change of `objectLock.enabled`; an
+  existing bucket cannot be locked afterwards.
+- **No default retention** is set: the backup tool sets per-object retention
+  (K10 adds its own safety buffer).
+- **The Workspace never deletes.** Its `managementPolicies` omit `Delete`;
+  deleting the bucket stays with the `Bucket` and `deletionPolicy` -- and
+  locked objects block a delete until their retention expires, whatever the
+  policy says.
+- **Preconditions** on top of the ones below: provider-opentofu and an
+  OpenTofu (Cluster)ProviderConfig for the state backend,
+  `spec.objectLock.providerConfigRef` (default `ClusterProviderConfig/s3`).
+
 ## Why cluster-scoped
 
 Every kind provider-minio serves is cluster-scoped, and Crossplane v2 refuses
@@ -90,12 +138,13 @@ instance as `tofu-state-b6ad350b4b7b` — the generated resource name — and th
 user referencing it is refused with `policy not found`. The Composition
 therefore sets `metadata.name` explicitly on every composed object.
 
-**An existing bucket cannot be adopted.** Against a bucket that already exists
-the provider fails with `observe failed: bucket already exists, try changing
-bucket name` rather than observing it. So the buckets created by hand in the
-fleet cannot simply be put under an XR: either they are recreated under a new
-name and the data is moved, or they stay outside Crossplane. Worth checking
-again on a newer provider release before anyone plans a migration.
+**An existing bucket is adopted only with the provider's claim annotation.**
+Against a bucket that already exists the provider fails with `observe failed:
+bucket already exists, try changing bucket name` -- unless the `Bucket` carries
+`minio.crossplane.io/lock: claimed`, the annotation provider-minio itself sets
+after creating a bucket (`operator/bucket/observe.go`, v0.4.5). The objectLock
+path relies on exactly that (see *Object lock*). The hand-made buckets in the
+fleet could be adopted the same way; nothing does that yet.
 
 ## Ordering
 
@@ -128,6 +177,8 @@ status:
 - **A `minio.crossplane.io/v1` ProviderConfig** (cluster-scoped) whose Secret
   carries `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. See
   `examples/provider-config.yaml`.
+- **Only for `objectLock`:** provider-opentofu and an OpenTofu
+  `ClusterProviderConfig` (default name `s3`) for the Workspace's state.
 
 ### The credential is a dedicated user, not root
 
