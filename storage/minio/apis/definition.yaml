@@ -81,6 +81,50 @@ spec:
                     public). Access for OUR OWN users belongs in `access`
                     below, which builds the policy instead of taking it raw.
                   maxLength: 8192
+                objectLock:
+                  type: object
+                  description: >-
+                    Create the bucket with S3 object locking (WORM), e.g. as
+                    an immutable backup target for Kasten K10
+                    (`protectionPeriod` on its Location Profile) or Velero.
+                    MinIO enables object locking -- and with it versioning --
+                    only at bucket creation, and provider-minio cannot set it.
+                    So with `enabled: true` an OpenTofu Workspace
+                    (aminueza/minio) creates the bucket first, and the
+                    provider-minio Bucket adopts it once that is Ready.
+                    Fixed at creation: the XRD refuses a change.
+
+                    No default retention is set here: the backup tool sets
+                    per-object retention itself. Locked objects cannot be
+                    deleted before their retention expires, whatever
+                    `deletionPolicy` says.
+                  properties:
+                    enabled:
+                      type: boolean
+                      default: false
+                    providerConfigRef:
+                      type: object
+                      description: >-
+                        OpenTofu ProviderConfig for the Workspace (state
+                        backend). It runs in the namespace of the
+                        provider-minio ProviderConfig's credentials Secret,
+                        whose keys it reuses.
+                      properties:
+                        name:
+                          type: string
+                          default: s3
+                          maxLength: 253
+                        kind:
+                          type: string
+                          default: ClusterProviderConfig
+                          enum:
+                            - ClusterProviderConfig
+                            - ProviderConfig
+                      default:
+                        name: s3
+                        kind: ClusterProviderConfig
+                  default:
+                    enabled: false
                 access:
                   type: array
                   description: >-
@@ -160,6 +204,11 @@ spec:
                 # it moves the name to or from the XR name.
                 - rule: 'has(self.bucketName) == has(oldSelf.bucketName) && (!has(self.bucketName) || self.bucketName == oldSelf.bucketName)'
                   message: bucketName cannot change -- the composed MinIO user cannot be renamed; create a new MinioBucket instead
+                # MinIO sets object locking only at bucket creation; flipping the
+                # field afterwards would claim a lock the bucket does not have
+                # (or the reverse).
+                - rule: '(has(self.objectLock) && self.objectLock.enabled) == (has(oldSelf.objectLock) && oldSelf.objectLock.enabled)'
+                  message: objectLock.enabled cannot change -- MinIO enables object locking only when the bucket is created; create a new MinioBucket instead
             status:
               type: object
               properties:
@@ -175,6 +224,9 @@ spec:
                     region:
                       type: string
                       maxLength: 63
+                    objectLock:
+                      type: boolean
+                      description: The bucket was created with object locking.
                     policies:
                       type: array
                       maxItems: 16

@@ -132,7 +132,7 @@ Entry points (nothing in this repo depends on them): `cluster`, `packer-release`
 | machinery | [vm-provision](../../machinery/vm-provision/) | `VMProvision` | `resources.stuttgart-things.com` | Namespaced | v0.2.0 | `ansible-run`, `proxmox-vm`, `vsphere-vm` |
 | machinery | [vsphere-vm](../../machinery/vsphere-vm/) | `VsphereVM` | `resources.stuttgart-things.com` | Namespaced | v0.2.0 | — |
 | machinery | [vspherevm](../../machinery/vspherevm/) | `NativeVsphereVM` | `resources.stuttgart-things.com` | Namespaced | v0.15.0 | `ansible-run` |
-| storage | [minio](../../storage/minio/) | `MinioBucket` | `storage.stuttgart-things.com` | Cluster | v0.1.2 | — |
+| storage | [minio](../../storage/minio/) | `MinioBucket` | `storage.stuttgart-things.com` | Cluster | v0.2.0 | — |
 | vault | [app-secret-profile](../../vault/app-secret-profile/) | `AppSecretProfile` | `secrets.stuttgart-things.com` | Cluster | v0.1.1 | — |
 | vault | [vault-k8s-auth](../../vault/vault-k8s-auth/) | `VaultK8sAuth` | `vault.stuttgart-things.com` | Namespaced | v0.4.2 | — |
 | vault | [vault-secrets](../../vault/vault-secrets/) | `VaultSecretSet` | `vault.stuttgart-things.com` | Namespaced | v0.4.0 | — |
@@ -224,7 +224,7 @@ diagrams can see.
 | `vm-provision` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-kcl` |
 | `vsphere-vm` | `xpkg.crossplane.io/crossplane-contrib/function-environment-configs`<br/>`xpkg.crossplane.io/crossplane-contrib/function-patch-and-transform`<br/>`xpkg.upbound.io/upbound/provider-opentofu` |
 | `vspherevm` | `ghcr.io/stuttgart-things/provider-vspherevm-xpkg`<br/>`xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-environment-configs`<br/>`xpkg.crossplane.io/crossplane-contrib/function-kcl` |
-| `minio` | `ghcr.io/vshn/provider-minio`<br/>`xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-go-templating` |
+| `minio` | `ghcr.io/vshn/provider-minio`<br/>`xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-go-templating`<br/>`xpkg.upbound.io/upbound/provider-opentofu` |
 | `app-secret-profile` | `xpkg.crossplane.io/crossplane-contrib/function-go-templating` |
 | `vault-k8s-auth` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-go-templating`<br/>`xpkg.upbound.io/upbound/provider-vault` |
 | `vault-secrets` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-go-templating`<br/>`xpkg.upbound.io/upbound/provider-vault` |

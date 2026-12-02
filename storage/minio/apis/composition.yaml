@@ -34,6 +34,9 @@ spec:
             {{- $access := $spec.access | default list }}
             {{- $observed := .observed.resources | default dict }}
             {{- $extras := .extraResources | default dict }}
+            {{- $lock := ($spec.objectLock | default dict) }}
+            {{- $lockOn := false }}{{ if hasKey $lock "enabled" }}{{ $lockOn = $lock.enabled }}{{ end }}
+            {{- $tofuPc := $lock.providerConfigRef | default dict }}
 
             {{- /* The policies are requested as extra resources as well, although
                    they are this XR's own composed objects and therefore observed:
@@ -41,7 +44,10 @@ spec:
                    `crossplane render` observes nothing, so without this no golden
                    could ever cover a User (CLAUDE.md gotcha 6). Same reason
                    vault-k8s-auth requests its own MRs. */}}
-            {{- if $access }}
+            {{- /* With objectLock the Workspace needs the instance's endpoint and the
+                   credentials Secret, both on the provider-minio ProviderConfig --
+                   read, not restated on the XR, so they cannot drift apart. */}}
+            {{- if or $access $lockOn }}
             ---
             apiVersion: meta.gotemplating.fn.crossplane.io/v1alpha1
             kind: ExtraResources
@@ -52,11 +58,115 @@ spec:
                 kind: Policy
                 matchName: {{ printf "%s-%s" $bucket $a.name | quote }}
             {{- end }}
+            {{- if $lockOn }}
+              minio-provider-config:
+                apiVersion: minio.crossplane.io/v1
+                kind: ProviderConfig
+                matchName: {{ $pcName | quote }}
+            {{- end }}
+            {{- end }}
+
+            {{- /* objectLock: MinIO enables object locking (and versioning) only at
+                   CreateBucket, and provider-minio v0.4.5 has no field for it. An
+                   OpenTofu Workspace creates the bucket with the lock; the
+                   provider-minio Bucket below is composed only once that Workspace
+                   is Ready, and adopts the bucket through provider-minio's own
+                   claim annotation (minio.crossplane.io/lock: claimed -- without it
+                   Observe answers "bucket already exists"). Composing both at once
+                   would race: whichever creates first decides whether the bucket
+                   is locked. */}}
+            {{- $bucketAllowed := true }}
+            {{- if $lockOn }}
+            {{- $bucketAllowed = false }}
+            {{- $pcItems := (index $extras "minio-provider-config" | default dict).items | default list }}
+            {{- if $pcItems }}
+            {{- $pcSpec := ((index $pcItems 0).resource | default dict).spec | default dict }}
+            {{- $url := $pcSpec.minioURL | default "" }}
+            {{- $credRef := (($pcSpec.credentials | default dict).apiSecretRef) | default dict }}
+            {{- $wsObs := index $observed "workspace" | default dict }}
+            {{- range $c := (($wsObs.resource | default dict).status | default dict).conditions | default list }}
+            {{- if and (eq $c.type "Ready") (eq $c.status "True") }}{{ $bucketAllowed = true }}{{ end }}
+            {{- end }}
+            ---
+            apiVersion: opentofu.m.upbound.io/v1beta1
+            kind: Workspace
+            metadata:
+              name: {{ printf "minio-bucket-%s" $bucket | quote }}
+              # Next to the credentials Secret: a namespaced Workspace reads
+              # env Secrets from its own namespace only.
+              namespace: {{ $credRef.namespace | default "crossplane-system" | quote }}
+              annotations:
+                {{ setResourceNameAnnotation "workspace" }}
+            spec:
+              providerConfigRef:
+                name: {{ $tofuPc.name | default "s3" | quote }}
+                kind: {{ $tofuPc.kind | default "ClusterProviderConfig" | quote }}
+              # Never Delete: the bucket outlives the Workspace. Deleting the
+              # bucket is the provider-minio Bucket's job (deletionPolicy), and
+              # locked objects block it until their retention expires anyway.
+              managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
+              forProvider:
+                source: Inline
+                module: |
+                  terraform {
+                    required_version = ">= 1.5"
+                    required_providers {
+                      minio = {
+                        source  = "aminueza/minio"
+                        version = "~> 3.48"
+                      }
+                    }
+                  }
+
+                  variable "server" {
+                    type = string
+                  }
+
+                  variable "ssl" {
+                    type = bool
+                  }
+
+                  variable "bucket" {
+                    type = string
+                  }
+
+                  variable "region" {
+                    type = string
+                  }
+
+                  # Credentials from MINIO_USER / MINIO_PASSWORD (env below).
+                  provider "minio" {
+                    minio_server = var.server
+                    minio_ssl    = var.ssl
+                    minio_region = var.region
+                  }
+
+                  resource "minio_s3_bucket" "this" {
+                    bucket         = var.bucket
+                    object_locking = true
+                    force_destroy  = false
+                  }
+                varmap:
+                  server: {{ $url | trimPrefix "https://" | trimPrefix "http://" | trimSuffix "/" | quote }}
+                  ssl: {{ hasPrefix "https://" $url }}
+                  bucket: {{ $bucket | quote }}
+                  region: {{ $region | quote }}
+                env:
+                  - name: MINIO_USER
+                    secretKeyRef:
+                      name: {{ $credRef.name | default "minio-crossplane" | quote }}
+                      key: AWS_ACCESS_KEY_ID
+                  - name: MINIO_PASSWORD
+                    secretKeyRef:
+                      name: {{ $credRef.name | default "minio-crossplane" | quote }}
+                      key: AWS_SECRET_ACCESS_KEY
+            {{- end }}
             {{- end }}
 
             {{- /* The bucket holds data this Configuration did not write, so the
                    XR does not delete it unless asked. Policies and users below
                    are access, not data, and always carry Delete. */}}
+            {{- if $bucketAllowed }}
             ---
             apiVersion: minio.crossplane.io/v1
             kind: Bucket
@@ -65,6 +175,10 @@ spec:
               annotations:
                 {{ setResourceNameAnnotation "bucket" }}
                 crossplane.io/external-name: {{ $bucket | quote }}
+                {{- if $lockOn }}
+                # Adopt the bucket the Workspace created (provider-minio's claim).
+                minio.crossplane.io/lock: claimed
+                {{- end }}
             spec:
               deletionPolicy: {{ if eq $delete "Orphan" }}Orphan{{ else }}Delete{{ end }}
               providerConfigRef:
@@ -78,6 +192,7 @@ spec:
                 {{- with $spec.bucketPolicy }}
                 policy: {{ . | quote }}
                 {{- end }}
+            {{- end }}
 
             {{- range $a := $access }}
             {{- $entry := printf "%s-%s" $bucket $a.name }}
@@ -187,6 +302,9 @@ spec:
               share:
                 bucket: {{ $bucket | quote }}
                 region: {{ $region | quote }}
+                {{- if $lockOn }}
+                objectLock: true
+                {{- end }}
                 policies: {{ $policies | toJson }}
                 users: {{ $users | toJson }}
             {{- end }}
