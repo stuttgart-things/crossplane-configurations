@@ -40,6 +40,7 @@ status:
     users:
     - connectionSecret: crossplane-system/k10-immutable-writer
       name: k10-immutable-writer
+    versioning: Enabled
 ---
 apiVersion: minio.crossplane.io/v1
 kind: Bucket

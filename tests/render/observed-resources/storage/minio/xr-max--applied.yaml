@@ -17,3 +17,20 @@ status:
     - type: Synced
       status: "True"
       reason: ReconcileSuccess
+---
+# The versioning Workspace has run: status.share.versioning reports Enabled.
+apiVersion: opentofu.m.upbound.io/v1beta1
+kind: Workspace
+metadata:
+  name: minio-bucket-versioning-schmetterpause-cnpg
+  namespace: crossplane-system
+  annotations:
+    crossplane.io/composition-resource-name: workspace-versioning
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: Available
+    - type: Synced
+      status: "True"
+      reason: ReconcileSuccess

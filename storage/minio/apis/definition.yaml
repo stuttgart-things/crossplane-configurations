@@ -125,6 +125,47 @@ spec:
                         kind: ClusterProviderConfig
                   default:
                     enabled: false
+                versioning:
+                  type: object
+                  description: >-
+                    S3 bucket versioning, so an overwritten or deleted object
+                    can be restored from an earlier version (e.g. an OpenTofu
+                    state written wrong). provider-minio v0.4.5 has no field
+                    for it, so an OpenTofu Workspace (aminueza/minio,
+                    `minio_s3_bucket_versioning`) sets it on the bucket once
+                    the bucket is Ready. Works on an existing bucket.
+
+                    Left out: versioning is not managed at all (whatever the
+                    bucket has stays). `enabled: false` SUSPENDS it: MinIO
+                    cannot turn versioning off again, and the versions kept
+                    so far stay. With objectLock the bucket is versioned
+                    already and no Workspace is composed; `enabled: false`
+                    is refused there, as a locked bucket cannot suspend.
+                  properties:
+                    enabled:
+                      type: boolean
+                      default: true
+                    providerConfigRef:
+                      type: object
+                      description: >-
+                        OpenTofu ProviderConfig for the Workspace (state
+                        backend). Runs, like objectLock's, in the namespace
+                        of the provider-minio ProviderConfig's credentials
+                        Secret.
+                      properties:
+                        name:
+                          type: string
+                          default: s3
+                          maxLength: 253
+                        kind:
+                          type: string
+                          default: ClusterProviderConfig
+                          enum:
+                            - ClusterProviderConfig
+                            - ProviderConfig
+                      default:
+                        name: s3
+                        kind: ClusterProviderConfig
                 access:
                   type: array
                   description: >-
@@ -209,6 +250,9 @@ spec:
                 # (or the reverse).
                 - rule: '(has(self.objectLock) && self.objectLock.enabled) == (has(oldSelf.objectLock) && oldSelf.objectLock.enabled)'
                   message: objectLock.enabled cannot change -- MinIO enables object locking only when the bucket is created; create a new MinioBucket instead
+                # A locked bucket is versioned by MinIO and cannot suspend it.
+                - rule: '!(has(self.objectLock) && self.objectLock.enabled && has(self.versioning) && has(self.versioning.enabled) && !self.versioning.enabled)'
+                  message: 'versioning.enabled: false is impossible with objectLock -- a locked bucket is always versioned'
             status:
               type: object
               properties:
@@ -227,6 +271,15 @@ spec:
                     objectLock:
                       type: boolean
                       description: The bucket was created with object locking.
+                    versioning:
+                      type: string
+                      description: >-
+                        `Enabled` or `Suspended`, once the versioning
+                        Workspace is Ready (`Enabled` at once with
+                        objectLock). Absent while versioning is not managed.
+                      enum:
+                        - Enabled
+                        - Suspended
                     policies:
                       type: array
                       maxItems: 16
