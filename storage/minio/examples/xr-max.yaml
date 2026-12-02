@@ -19,6 +19,12 @@ spec:
     providerConfigRef:
       name: s3
       kind: ClusterProviderConfig
+  # On: a Workspace sets versioning on the bucket once it is Ready.
+  versioning:
+    enabled: true
+    providerConfigRef:
+      name: s3
+      kind: ClusterProviderConfig
   bucketPolicy: |
     {"Version":"2012-10-17","Statement":[{"Effect":"Deny","Principal":{"AWS":["*"]},"Action":["s3:DeleteBucket"],"Resource":["arn:aws:s3:::schmetterpause-cnpg"]}]}
   access:

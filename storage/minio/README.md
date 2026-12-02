@@ -100,6 +100,44 @@ Notes:
   OpenTofu (Cluster)ProviderConfig for the state backend,
   `spec.objectLock.providerConfigRef` (default `ClusterProviderConfig/s3`).
 
+## Versioning
+
+```yaml
+spec:
+  versioning:
+    enabled: true
+```
+
+Turns on S3 bucket versioning, so an object that was overwritten or deleted can
+be restored from an earlier version -- e.g. an OpenTofu state a bad `apply`
+wrote ([#482](https://github.com/stuttgart-things/crossplane-configurations/issues/482)).
+Unlike object locking it works on an **existing** bucket.
+
+provider-minio (v0.4.5) has no field for it either, so an OpenTofu `Workspace`
+`minio-bucket-versioning-<bucket>` (`aminueza/minio`,
+`minio_s3_bucket_versioning`) sets it. It is composed only once the `Bucket`
+is Ready, runs in the namespace of the provider-minio ProviderConfig's
+credentials Secret with the same keys and endpoint as the objectLock
+Workspace, and its state goes to `spec.versioning.providerConfigRef` (default
+`ClusterProviderConfig/s3`). `status.share.versioning` reports `Enabled` or
+`Suspended` once it is Ready.
+
+| `spec.versioning` | Effect |
+|---|---|
+| left out | not managed: whatever the bucket has stays |
+| `enabled: true` (the default inside the block) | `Enabled` |
+| `enabled: false` | `Suspended` -- MinIO cannot turn versioning off; versions kept so far stay |
+
+- **With objectLock** the bucket is versioned by MinIO already: no Workspace,
+  `status.share.versioning: Enabled`. `enabled: false` is refused by the XRD,
+  because a locked bucket cannot suspend.
+- **The Workspace never deletes** (no `Delete` policy). Removing the block or
+  the XR leaves versioning as it is; use `enabled: false` to suspend.
+- **No lifecycle rule** expires old versions here: a bucket with frequently
+  rewritten objects grows. For a state bucket that is the point.
+- Verified with `aminueza/minio` against a local MinIO: `Enabled`, then
+  `Suspended`, each with an empty plan afterwards and no diff on the bucket.
+
 ## Why cluster-scoped
 
 Every kind provider-minio serves is cluster-scoped, and Crossplane v2 refuses
@@ -177,7 +215,7 @@ status:
 - **A `minio.crossplane.io/v1` ProviderConfig** (cluster-scoped) whose Secret
   carries `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`. See
   `examples/provider-config.yaml`.
-- **Only for `objectLock`:** provider-opentofu and an OpenTofu
+- **Only for `objectLock` or `versioning`:** provider-opentofu and an OpenTofu
   `ClusterProviderConfig` (default name `s3`) for the Workspace's state.
 
 ### The credential is a dedicated user, not root

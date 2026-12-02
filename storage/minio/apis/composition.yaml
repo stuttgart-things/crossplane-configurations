@@ -37,6 +37,33 @@ spec:
             {{- $lock := ($spec.objectLock | default dict) }}
             {{- $lockOn := false }}{{ if hasKey $lock "enabled" }}{{ $lockOn = $lock.enabled }}{{ end }}
             {{- $tofuPc := $lock.providerConfigRef | default dict }}
+            {{- /* versioning: left out = not managed. Present = a Workspace sets
+                   Enabled or Suspended -- except on a locked bucket, which MinIO
+                   versions anyway (and the XRD refuses `enabled: false` there).
+                   Same `default true` trap as access[].user below: test hasKey. */}}
+            {{- $verSet := hasKey $spec "versioning" }}
+            {{- $ver := $spec.versioning | default dict }}
+            {{- $verOn := true }}{{ if hasKey $ver "enabled" }}{{ $verOn = $ver.enabled }}{{ end }}
+            {{- $verWs := and $verSet (not $lockOn) }}
+            {{- $verPc := $ver.providerConfigRef | default dict }}
+            {{- $needPc := or $lockOn $verWs }}
+
+            {{- /* Both Workspaces need the instance's endpoint and the credentials
+                   Secret, read off the provider-minio ProviderConfig (requested as
+                   an extra resource below). */}}
+            {{- $pcItems := (index $extras "minio-provider-config" | default dict).items | default list }}
+            {{- $pcSpec := dict }}
+            {{- if $pcItems }}{{ $pcSpec = ((index $pcItems 0).resource | default dict).spec | default dict }}{{ end }}
+            {{- $url := $pcSpec.minioURL | default "" }}
+            {{- $credRef := (($pcSpec.credentials | default dict).apiSecretRef) | default dict }}
+
+            {{- /* Observed bucket readiness: gates the versioning Workspace (it acts
+                   on an existing bucket) and status.share. */}}
+            {{- $bucketObs := index $observed "bucket" | default dict }}
+            {{- $bucketReady := false }}
+            {{- range $c := (($bucketObs.resource | default dict).status | default dict).conditions | default list }}
+            {{- if and (eq $c.type "Ready") (eq $c.status "True") }}{{ $bucketReady = true }}{{ end }}
+            {{- end }}
 
             {{- /* The policies are requested as extra resources as well, although
                    they are this XR's own composed objects and therefore observed:
@@ -44,10 +71,11 @@ spec:
                    `crossplane render` observes nothing, so without this no golden
                    could ever cover a User (CLAUDE.md gotcha 6). Same reason
                    vault-k8s-auth requests its own MRs. */}}
-            {{- /* With objectLock the Workspace needs the instance's endpoint and the
-                   credentials Secret, both on the provider-minio ProviderConfig --
-                   read, not restated on the XR, so they cannot drift apart. */}}
-            {{- if or $access $lockOn }}
+            {{- /* With objectLock or versioning a Workspace needs the instance's
+                   endpoint and the credentials Secret, both on the provider-minio
+                   ProviderConfig -- read, not restated on the XR, so they cannot
+                   drift apart. */}}
+            {{- if or $access $needPc }}
             ---
             apiVersion: meta.gotemplating.fn.crossplane.io/v1alpha1
             kind: ExtraResources
@@ -58,7 +86,7 @@ spec:
                 kind: Policy
                 matchName: {{ printf "%s-%s" $bucket $a.name | quote }}
             {{- end }}
-            {{- if $lockOn }}
+            {{- if $needPc }}
               minio-provider-config:
                 apiVersion: minio.crossplane.io/v1
                 kind: ProviderConfig
@@ -78,11 +106,7 @@ spec:
             {{- $bucketAllowed := true }}
             {{- if $lockOn }}
             {{- $bucketAllowed = false }}
-            {{- $pcItems := (index $extras "minio-provider-config" | default dict).items | default list }}
             {{- if $pcItems }}
-            {{- $pcSpec := ((index $pcItems 0).resource | default dict).spec | default dict }}
-            {{- $url := $pcSpec.minioURL | default "" }}
-            {{- $credRef := (($pcSpec.credentials | default dict).apiSecretRef) | default dict }}
             {{- $wsObs := index $observed "workspace" | default dict }}
             {{- range $c := (($wsObs.resource | default dict).status | default dict).conditions | default list }}
             {{- if and (eq $c.type "Ready") (eq $c.status "True") }}{{ $bucketAllowed = true }}{{ end }}
@@ -194,6 +218,96 @@ spec:
                 {{- end }}
             {{- end }}
 
+            {{- /* versioning: provider-minio v0.4.5 has no field for it. A Workspace
+                   sets it with minio_s3_bucket_versioning, once the bucket is Ready
+                   -- the resource acts on an existing bucket, and composing it
+                   earlier would fail its first apply on "bucket does not exist".
+                   It never deletes (no Delete policy): destroying the resource
+                   would only suspend versioning behind the XR's back. */}}
+            {{- $verWsReady := false }}
+            {{- if and $verWs $bucketReady $pcItems }}
+            {{- $verObs := index $observed "workspace-versioning" | default dict }}
+            {{- range $c := (($verObs.resource | default dict).status | default dict).conditions | default list }}
+            {{- if and (eq $c.type "Ready") (eq $c.status "True") }}{{ $verWsReady = true }}{{ end }}
+            {{- end }}
+            ---
+            apiVersion: opentofu.m.upbound.io/v1beta1
+            kind: Workspace
+            metadata:
+              name: {{ printf "minio-bucket-versioning-%s" $bucket | quote }}
+              # Next to the credentials Secret: a namespaced Workspace reads
+              # env Secrets from its own namespace only.
+              namespace: {{ $credRef.namespace | default "crossplane-system" | quote }}
+              annotations:
+                {{ setResourceNameAnnotation "workspace-versioning" }}
+            spec:
+              providerConfigRef:
+                name: {{ $verPc.name | default "s3" | quote }}
+                kind: {{ $verPc.kind | default "ClusterProviderConfig" | quote }}
+              managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
+              forProvider:
+                source: Inline
+                module: |
+                  terraform {
+                    required_version = ">= 1.5"
+                    required_providers {
+                      minio = {
+                        source  = "aminueza/minio"
+                        version = "~> 3.48"
+                      }
+                    }
+                  }
+
+                  variable "server" {
+                    type = string
+                  }
+
+                  variable "ssl" {
+                    type = bool
+                  }
+
+                  variable "bucket" {
+                    type = string
+                  }
+
+                  variable "region" {
+                    type = string
+                  }
+
+                  variable "status" {
+                    type = string
+                  }
+
+                  # Credentials from MINIO_USER / MINIO_PASSWORD (env below).
+                  provider "minio" {
+                    minio_server = var.server
+                    minio_ssl    = var.ssl
+                    minio_region = var.region
+                  }
+
+                  resource "minio_s3_bucket_versioning" "this" {
+                    bucket = var.bucket
+                    versioning_configuration {
+                      status = var.status
+                    }
+                  }
+                varmap:
+                  server: {{ $url | trimPrefix "https://" | trimPrefix "http://" | trimSuffix "/" | quote }}
+                  ssl: {{ hasPrefix "https://" $url }}
+                  bucket: {{ $bucket | quote }}
+                  region: {{ $region | quote }}
+                  status: {{ if $verOn }}"Enabled"{{ else }}"Suspended"{{ end }}
+                env:
+                  - name: MINIO_USER
+                    secretKeyRef:
+                      name: {{ $credRef.name | default "minio-crossplane" | quote }}
+                      key: AWS_ACCESS_KEY_ID
+                  - name: MINIO_PASSWORD
+                    secretKeyRef:
+                      name: {{ $credRef.name | default "minio-crossplane" | quote }}
+                      key: AWS_SECRET_ACCESS_KEY
+            {{- end }}
+
             {{- range $a := $access }}
             {{- $entry := printf "%s-%s" $bucket $a.name }}
             {{- $scope := $a.scope | default "bucket" }}
@@ -274,11 +388,6 @@ spec:
 
             {{- /* status.share stays absent until the bucket exists, so a consumer
                    never reads a half-filled contract (same rule as vault-k8s-auth). */}}
-            {{- $bucketObs := index $observed "bucket" | default dict }}
-            {{- $bucketReady := false }}
-            {{- range $c := (($bucketObs.resource | default dict).status | default dict).conditions | default list }}
-            {{- if and (eq $c.type "Ready") (eq $c.status "True") }}{{ $bucketReady = true }}{{ end }}
-            {{- end }}
             {{- if $bucketReady }}
             {{- /* Built first and emitted as JSON, so an EMPTY list renders as []
                    and not as a bare key (= null). A null failed the XR's status
@@ -304,6 +413,9 @@ spec:
                 region: {{ $region | quote }}
                 {{- if $lockOn }}
                 objectLock: true
+                versioning: Enabled
+                {{- else if $verWsReady }}
+                versioning: {{ if $verOn }}Enabled{{ else }}Suspended{{ end }}
                 {{- end }}
                 policies: {{ $policies | toJson }}
                 users: {{ $users | toJson }}

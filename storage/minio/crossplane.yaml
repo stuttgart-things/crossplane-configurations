@@ -44,11 +44,17 @@ metadata:
       (aminueza/minio) creates it, the provider-minio Bucket adopts it once
       the Workspace is Ready. Fixed at creation.
 
+      `spec.versioning.enabled` sets S3 bucket versioning (`Enabled`, or
+      `Suspended` with `false`) through an OpenTofu Workspace
+      (`minio_s3_bucket_versioning`) once the bucket is Ready; works on an
+      existing bucket. Left out = not managed.
+
       ## Cluster preconditions
 
       - a cluster-scoped `minio.crossplane.io/v1` ProviderConfig whose Secret
         holds the MinIO admin keys (in the fleet: from Vault via ESO)
-      - only for objectLock: an OpenTofu ClusterProviderConfig (default `s3`)
+      - only for objectLock or versioning: an OpenTofu ClusterProviderConfig
+        (default `s3`)
 spec:
   crossplane:
     version: ">=v2.1.3"

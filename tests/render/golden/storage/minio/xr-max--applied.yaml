@@ -24,6 +24,10 @@ spec:
     - apiVersion: minio.crossplane.io/v1
       kind: User
       name: schmetterpause-cnpg-backup
+    - apiVersion: opentofu.m.upbound.io/v1beta1
+      kind: Workspace
+      name: minio-bucket-versioning-schmetterpause-cnpg
+      namespace: crossplane-system
 status:
   conditions:
   - lastTransitionTime: "2024-01-01T00:00:00Z"
@@ -52,6 +56,7 @@ status:
       name: schmetterpause-cnpg-backup
     - connectionSecret: crossplane-system/schmetterpause-cnpg-auditor
       name: schmetterpause-cnpg-auditor
+    versioning: Enabled
 ---
 apiVersion: minio.crossplane.io/v1
 kind: Bucket
@@ -205,3 +210,90 @@ spec:
   writeConnectionSecretToRef:
     name: schmetterpause-cnpg-backup
     namespace: schmetterpause
+---
+apiVersion: opentofu.m.upbound.io/v1beta1
+kind: Workspace
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: workspace-versioning
+  labels:
+    crossplane.io/composite: schmetterpause-cnpg
+  name: minio-bucket-versioning-schmetterpause-cnpg
+  namespace: crossplane-system
+  ownerReferences:
+  - apiVersion: storage.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MinioBucket
+    name: schmetterpause-cnpg
+    uid: 91890360-f888-51a1-b8f9-6acf1b1a2416
+spec:
+  forProvider:
+    env:
+    - name: MINIO_USER
+      secretKeyRef:
+        key: AWS_ACCESS_KEY_ID
+        name: minio-crossplane
+    - name: MINIO_PASSWORD
+      secretKeyRef:
+        key: AWS_SECRET_ACCESS_KEY
+        name: minio-crossplane
+    module: |
+      terraform {
+        required_version = ">= 1.5"
+        required_providers {
+          minio = {
+            source  = "aminueza/minio"
+            version = "~> 3.48"
+          }
+        }
+      }
+
+      variable "server" {
+        type = string
+      }
+
+      variable "ssl" {
+        type = bool
+      }
+
+      variable "bucket" {
+        type = string
+      }
+
+      variable "region" {
+        type = string
+      }
+
+      variable "status" {
+        type = string
+      }
+
+      # Credentials from MINIO_USER / MINIO_PASSWORD (env below).
+      provider "minio" {
+        minio_server = var.server
+        minio_ssl    = var.ssl
+        minio_region = var.region
+      }
+
+      resource "minio_s3_bucket_versioning" "this" {
+        bucket = var.bucket
+        versioning_configuration {
+          status = var.status
+        }
+      }
+    source: Inline
+    varmap:
+      bucket: schmetterpause-cnpg
+      region: us-east-1
+      server: artifacts.platform.sthings-vsphere.labul.sva.de
+      ssl: true
+      status: Enabled
+  managementPolicies:
+  - Observe
+  - Create
+  - Update
+  - LateInitialize
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: s3
