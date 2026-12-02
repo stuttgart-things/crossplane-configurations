@@ -5,7 +5,7 @@ metadata:
   annotations:
     # Local convention used by `task push` to bump and re-publish.
     # Not a Crossplane-standard field — the true package version is the OCI tag.
-    meta.crossplane.io/version: v0.2.0
+    meta.crossplane.io/version: v0.2.1
     meta.crossplane.io/maintainer: patrick.hermann@sva.de
     meta.crossplane.io/source: github.com/stuttgart-things/crossplane-configurations
     meta.crossplane.io/license: Apache-2.0
@@ -65,7 +65,7 @@ spec:
     # fleet version, on a throwaway kind cluster with its own MinIO.
     - provider: ghcr.io/vshn/provider-minio
       version: ">=v0.4.5,<v0.5.0"
-    # For objectLock only (the Workspace that creates a locked bucket);
+    # For objectLock and versioning (their OpenTofu Workspaces);
     # published only on the Upbound mirror.
     - provider: xpkg.upbound.io/upbound/provider-opentofu
       version: ">=v1.0.3,<v2.0.0"
