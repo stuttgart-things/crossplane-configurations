@@ -1,0 +1,29 @@
+---
+# spec.apiserverAuthentication (stuttgart-things#5016 A3) against the
+# rancher-authn environment beside this file. Expected in the render:
+#   - Object <name>-apiserver-authn: ConfigMap in fleet-default with the
+#     environment's file, annotated rke.cattle.io/object-authorized-for-clusters
+#   - Cluster rkeConfig.machineSelectorFiles: that ConfigMap to
+#     /etc/rancher/k3s/authentication-config.yaml on control-plane machines
+#   - kube-apiserver-arg: the XR's own arg KEPT, authentication-config appended
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: RancherCluster
+metadata:
+  name: k3s-apiserver-authn
+  namespace: default
+spec:
+  # Explicit: crossplane render applies no XRD defaults.
+  environmentConfig: rancher-authn
+  name: k3s-apiserver-authn
+  infrastructure: generic
+  apiserverAuthentication:
+    enabled: true
+  machineGlobalConfig:
+    flannel-backend: none
+    disable-network-policy: true
+    disable-kube-proxy: true
+    disable:
+      - traefik
+      - servicelb
+    kube-apiserver-arg:
+      - audit-log-maxage=30

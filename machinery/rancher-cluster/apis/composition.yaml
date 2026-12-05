@@ -113,6 +113,66 @@ spec:
             {{- fail (printf "clusterSpec.rkeConfig.machinePools is set on %s (XR or its EnvironmentConfig), but the harvester path composes the machine pool from spec.harvester -- set sizing there, or use infrastructure: generic to bring your own nodes" $name) }}
             {{- end }}
             {{- end }}
+            {{- /* KUBE-APISERVER AUTHENTICATION (spec.apiserverAuthentication),
+                   stuttgart-things#5016 A3. Opt-in per XR; the FILE is lab data
+                   and comes from the EnvironmentConfig
+                   (`apiserverAuthenticationConfig`, an AuthenticationConfiguration
+                   as a string -- issuer, audiences, CA, claim mappings; nothing
+                   secret), the same file the pipeline path copies to its nodes
+                   (create-terraform-vm content-authn/<lab>).
+
+                   Rancher puts it on the control-plane machines itself:
+                   rkeConfig.machineSelectorFiles from a ConfigMap in the cluster's
+                   namespace, composed below as <name>-apiserver-authn. Rancher
+                   only hands a ConfigMap to clusters its
+                   `rke.cattle.io/object-authorized-for-clusters` annotation names,
+                   so each cluster gets its own copy rather than sharing one, and it
+                   goes with the XR. The apiserver reads it through
+                   `kube-apiserver-arg: authentication-config=<path>`, APPENDED to
+                   whatever args the effective machineGlobalConfig already has.
+
+                   Opt-in because turning it on for a running cluster changes its
+                   control-plane plan: Rancher restarts the apiserver. An
+                   EnvironmentConfig shared by live clusters can carry the file
+                   without touching any of them.
+
+                   Refused at render: no file in the environment; legacy --oidc-*
+                   flags next to it (the apiserver will not start with both); and
+                   an apiVersion that does not match the Kubernetes version
+                   (v1 from 1.34, v1beta1 before) -- a file the apiserver rejects
+                   keeps it from starting (stuttgart-things#4878). */}}
+            {{- $authn := $spec.apiserverAuthentication | default dict }}
+            {{- $authnOn := $authn.enabled | default false }}
+            {{- $composedMgc := $spec.machineGlobalConfig | default dict }}
+            {{- $authnCm := printf "%s-apiserver-authn" $name }}
+            {{- $authnKey := "authentication-config.yaml" }}
+            {{- $authnCfg := "" }}
+            {{- $authnMsf := list }}
+            {{- if $authnOn }}
+            {{- $authnCfg = $env.apiserverAuthenticationConfig | default "" }}
+            {{- if not $authnCfg }}
+            {{- fail (printf "apiserverAuthentication.enabled is set on %s, but its EnvironmentConfig carries no apiserverAuthenticationConfig -- the lab's AuthenticationConfiguration belongs there" $name) }}
+            {{- end }}
+            {{- $authnDistro := ternary "rke2" "k3s" (contains "+rke2" $version) }}
+            {{- $authnPath := printf "/etc/rancher/%s/%s" $authnDistro $authnKey }}
+            {{- $authnMinor := atoi (index (splitList "." (trimPrefix "v" $version)) 1) }}
+            {{- $authnWant := ternary "apiserver.config.k8s.io/v1" "apiserver.config.k8s.io/v1beta1" (ge $authnMinor 34) }}
+            {{- $authnHave := regexFind "apiserver\\.config\\.k8s\\.io/v1(beta1)?" $authnCfg }}
+            {{- if ne $authnHave $authnWant }}
+            {{- fail (printf "apiserverAuthenticationConfig of %s has apiVersion %q, but Kubernetes %s needs %q" $name $authnHave $version $authnWant) }}
+            {{- end }}
+            {{- $authnEffMgc := merge (dict) (deepCopy $composedMgc) (deepCopy ($extraRke.machineGlobalConfig | default dict)) }}
+            {{- $authnArgs := index $authnEffMgc "kube-apiserver-arg" | default list }}
+            {{- if kindIs "string" $authnArgs }}{{ $authnArgs = list $authnArgs }}{{ end }}
+            {{- range $a := $authnArgs }}
+            {{- if hasPrefix "oidc-" (trimPrefix "--" (toString $a)) }}
+            {{- fail (printf "apiserverAuthentication.enabled is set on %s, but machineGlobalConfig kube-apiserver-arg already has %q -- the apiserver refuses --oidc-* flags next to --authentication-config" $name $a) }}
+            {{- end }}
+            {{- end }}
+            {{- $composedMgc = set (deepCopy $composedMgc) "kube-apiserver-arg" (append $authnArgs (printf "authentication-config=%s" $authnPath)) }}
+            {{- $authnFile := dict "fileSources" (list (dict "configMap" (dict "name" $authnCm "items" (list (dict "key" $authnKey "path" $authnPath "permissions" "0600"))))) "machineLabelSelector" (dict "matchLabels" (dict "rke.cattle.io/control-plane-role" "true")) }}
+            {{- $authnMsf = append ($extraRke.machineSelectorFiles | default list) $authnFile }}
+            {{- end }}
             {{- /* NODE REGISTRATION (spec.nodeRegistration.publish) — see #422.
                    The `generic` path builds a cluster with NO machine pools, so its
                    nodes are joined by running Rancher's registration command on a
@@ -458,7 +518,8 @@ spec:
                          template listing it. Composed keys win the merge; the ones
                          this path owns already failed the render above. */}}
                   {{- $pool := dict "name" "pool1" "etcdRole" true "controlPlaneRole" true "workerRole" true "quantity" $hQuantity "machineConfigRef" (dict "kind" "HarvesterConfig" "name" $hcfgName) }}
-                  {{- $rke := dict "machinePools" (list $pool) "machineGlobalConfig" ($spec.machineGlobalConfig | default dict) }}
+                  {{- $rke := dict "machinePools" (list $pool) "machineGlobalConfig" $composedMgc }}
+                  {{- if $authnOn }}{{- $_ := set $rke "machineSelectorFiles" $authnMsf }}{{- end }}
                   {{- $clusterSpec := merge (dict) (dict "kubernetesVersion" $version "cloudCredentialSecretName" $hCloudCred "rkeConfig" $rke) $clusterSpecExtra }}
                   spec:
                     {{- $clusterSpec | toYaml | nindent 20 }}
@@ -506,10 +567,48 @@ spec:
                   {{- /* Same merge as the harvester path above -- see the comment
                          there. No machinePools here by definition: the nodes are
                          machines somebody else built. */}}
-                  {{- $rke := dict "machineGlobalConfig" ($spec.machineGlobalConfig | default dict) }}
+                  {{- $rke := dict "machineGlobalConfig" $composedMgc }}
+                  {{- if $authnOn }}{{- $_ := set $rke "machineSelectorFiles" $authnMsf }}{{- end }}
                   {{- $clusterSpec := merge (dict) (dict "kubernetesVersion" $version "rkeConfig" $rke) $clusterSpecExtra }}
                   spec:
                     {{- $clusterSpec | toYaml | nindent 20 }}
+            {{- end }}
+            {{- if $authnOn }}
+            ---
+            # (1a) APISERVER AUTHENTICATION FILE -- see the block at the top.
+            # Rancher copies it to every control-plane machine of THIS cluster
+            # (machineSelectorFiles), and only because the annotation names it.
+            # No conditions on a ConfigMap, so readiness is existence.
+            apiVersion: kubernetes.m.crossplane.io/v1alpha1
+            kind: Object
+            metadata:
+              annotations:
+                {{ setResourceNameAnnotation (print $name "-apiserver-authn") }}
+              labels:
+                app.kubernetes.io/name: rancher-cluster
+                app.kubernetes.io/instance: {{ $name }}-apiserver-authn
+                app.kubernetes.io/managed-by: crossplane
+            spec:
+              providerConfigRef:
+                name: {{ $rancherCpc }}
+                kind: ClusterProviderConfig
+              managementPolicies:
+                - '*'
+              readiness:
+                policy: DeriveFromCelQuery
+                celQuery: object.metadata.uid != ""
+              forProvider:
+                manifest:
+                  apiVersion: v1
+                  kind: ConfigMap
+                  metadata:
+                    name: {{ $authnCm }}
+                    namespace: {{ $rancherNs }}
+                    annotations:
+                      rke.cattle.io/object-authorized-for-clusters: {{ $name }}
+                  data:
+                    {{ $authnKey }}: |
+                      {{- $authnCfg | nindent 22 }}
             {{- end }}
             {{- if $split }}
             ---
