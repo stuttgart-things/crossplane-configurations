@@ -129,6 +129,7 @@ spec:
 | `auto-project: true` — without it no AppProject exists and every AppSet refuses its Applications (v0.9.1) | `rancher.argocd.register` |
 | `vault-server`, `wildcard-issuer-name`, `cert-manager-vault-pki: false` | `platform.vaultIssuer` |
 | `kv-mounts`, `security-platform/external-secrets-stores: true` | `secretStores` |
+| `security-platform/oidc-rbac: true` — ClusterRoleBindings for the lab's ZITADEL roles (argocd `oidc-rbac-security`; needs the `security` profile for the umbrella) (v0.18.0, xplane-cluster 0.29.1) | `rancher.apiserverAuthentication.enabled` (rancher-cluster >= v0.13.0: kube-apiserver `--authentication-config`, stuttgart-things#5016) |
 | `secrets-config: true`, `secret-store: vault-observability`, `alert-webhook-secret-key: _omni-pitcher` | `platform.clusterSecrets` + `observability` in `secretStores` |
 
 The opt-in gates are only ever derived: each asserts that a Vault role can read a mount, which only the stack composing the role can know. **Precedence:** profile < derived < `rancher.argocd`. The render fails on an unknown profile, on `secretStores` without `vaultIssuer`, and without an `additionalAuths` entry named `eso` — **but only while the Platform is enabled**. `platformEnabled: false` is phase 1 of every teardown; up to v0.9.1 the check fired there, the render failed, and the Platform could not be removed (rancher-join-test6). With the Platform off, `secretStores` derives nothing (v0.9.2).
