@@ -6,7 +6,7 @@ metadata:
   annotations:
     # Local convention used by `task push` to bump and re-publish.
     # Not a Crossplane-standard field — the true package version is the OCI tag.
-    meta.crossplane.io/version: v0.17.0
+    meta.crossplane.io/version: v0.17.1
     meta.crossplane.io/maintainer: patrick.hermann@sva.de
     meta.crossplane.io/source: github.com/stuttgart-things/crossplane-configurations
     meta.crossplane.io/license: Apache-2.0
@@ -61,6 +61,10 @@ metadata:
       kubeconfig to the OpenBao mount clusterscope reads
       (clusterscope/<cluster>). Needs the write-clusterscope-kubeconfigs
       policy on the kubeconfig-writer AppRole.
+
+      Since v0.17.1 the profile `argocd` (xplane-cluster-catalog 0.15.0):
+      a cluster's own Argo CD for Kargo stages (stuttgart-things#5364),
+      with the AppSecretProfile `argocd` (mount cicd, <cluster>-argocd).
 
       Since v0.12.1 `provider: harvester` with a rancher distribution is a
       Harvester MACHINE POOL by default: Rancher builds the VM, at an address
