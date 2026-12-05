@@ -438,6 +438,16 @@ spec:
                               mount is adopted by path and never deleted (no Delete in its
                               managementPolicies), so a teardown keeps the secrets.
                               provider-vault only.
+                          ownKvProviderConfigRef:
+                            type: string
+                            description: >-
+                              provider-vault ClusterProviderConfig that creates the OWN
+                              mount and its xp-{clusterName}-{name}-own policy, when that
+                              is not the auth's own (default: the auth's
+                              vaultProviderConfigRef, else the issuer's). The auth itself
+                              stays where it is -- LabUL keeps the eso auth on the
+                              issuer's AppRole and creates own mounts through a CPC that
+                              may (stuttgart-things#5016 A2). Needs ownKvMount.
                           policies:
                             type: array
                             description: >-
