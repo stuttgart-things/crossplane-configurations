@@ -85,6 +85,7 @@ real XR is usually just `name` + per-cluster sizing + `argocd.register`.
 | `clusterAnnotations` | | — | Extra annotations on the `provisioning.cattle.io` Cluster — create-time only for `field.cattle.io/no-creator-rbac` (v0.11.0, see below) |
 | `machineGlobalConfig` | | — | Free-form `rkeConfig.machineGlobalConfig` passthrough |
 | `clusterSpec` | | **env** | Free-form passthrough merged **under** the whole `provisioning.cattle.io` Cluster spec; the EnvironmentConfig's `clusterSpec` is merged under it (v0.12.0) — see [Cluster options](#cluster-options-machineglobalconfig-and-clusterspec) |
+| `apiserverAuthentication.enabled` | | `false` | kube-apiserver `--authentication-config` from the EnvironmentConfig's `apiserverAuthenticationConfig` (v0.13.0) — see [kube-apiserver authentication](#kube-apiserver-authentication-specapiserverauthentication-v0130) |
 | `harvester.cloudCredentialSecretName` | | **env** | Harvester cloud credential, `cattle-global-data:<name>` (Rancher UI → Cloud Credentials) |
 | `harvester.imageName` | | **env** | Harvester VM image, `<namespace>/<image>` (e.g. `default/sthings-u26-k3s`) |
 | `harvester.networkName` | | **env** | Harvester network, `<namespace>/<network>` (e.g. `default/vms`) |
@@ -345,6 +346,45 @@ Both measured against Rancher 2.14.3 on LabDA's sthings-platform, 2026-09-27
 (#508). That is why this is a field on the order and not a key in the
 EnvironmentConfig: an environment that switches credentials still has clusters
 that were created with the old one.
+
+## kube-apiserver authentication (`spec.apiserverAuthentication`, v0.13.0)
+
+OIDC logins on the cluster's own API server (structured authentication,
+`--authentication-config`), stuttgart-things#5016 A3. The same file the pipeline
+path copies to its nodes (`create-terraform-vm` `content-authn/<lab>`), here
+delivered by Rancher.
+
+- **The file is lab data.** The EnvironmentConfig carries it as a string,
+  `apiserverAuthenticationConfig`: an `AuthenticationConfiguration` with issuer,
+  audiences, CA and claim mappings. Nothing in it is secret.
+- **Opt-in per XR**, `apiserverAuthentication.enabled: true`. Turning it on for a
+  running cluster changes the control-plane plan and Rancher restarts the
+  apiserver, so an EnvironmentConfig shared by live clusters can carry the file
+  without touching any of them. From a `ClusterStack`:
+  `spec.rancher.apiserverAuthentication.enabled: true` (passed through).
+- **What is composed:**
+  - an Object `<name>-apiserver-authn`: a ConfigMap of that name in the Rancher
+    namespace, annotated `rke.cattle.io/object-authorized-for-clusters: <name>`.
+    Rancher hands a ConfigMap only to clusters that annotation names, hence one
+    per cluster; it goes with the XR.
+  - `rkeConfig.machineSelectorFiles`: that ConfigMap to
+    `/etc/rancher/<k3s|rke2>/authentication-config.yaml` (from the
+    `kubernetesVersion` suffix), mode 0600, on machines labelled
+    `rke.cattle.io/control-plane-role: "true"`. Entries from `clusterSpec` are kept.
+  - `machineGlobalConfig.kube-apiserver-arg`: `authentication-config=<path>`
+    **appended** to the effective args (`spec.machineGlobalConfig` over
+    `clusterSpec.rkeConfig.machineGlobalConfig`; a single string arg is accepted).
+- **Render errors** instead of an apiserver that does not start (#4878 in
+  stuttgart-things): no `apiserverAuthenticationConfig` in the environment;
+  an `oidc-*` arg next to it (the apiserver refuses both); an apiVersion that
+  does not fit the Kubernetes version (`apiserver.config.k8s.io/v1` from 1.34,
+  `v1beta1` before). CEL that compiles but fails at runtime is not caught here;
+  stuttgart-things `hack/check-authn-configs.py` validates the lab file with a
+  real kube-apiserver.
+- RBAC for the mapped users/groups (`zitadel:<role>`) is not part of this.
+
+Example: [`xr-apiserver-authn.yaml`](examples/xr-apiserver-authn.yaml) with
+[`environment-config-rancher-authn.yaml`](examples/environment-config-rancher-authn.yaml).
 
 ## Node registration (`spec.nodeRegistration.publish`)
 

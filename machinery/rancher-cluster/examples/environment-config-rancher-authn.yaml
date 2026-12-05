@@ -1,0 +1,36 @@
+---
+# Example environment for spec.apiserverAuthentication (xr-apiserver-authn.yaml):
+# a k3s Rancher environment that carries the lab's kube-apiserver
+# AuthenticationConfiguration. Shape of the real one: the LabUL
+# rancher-cluster-join-test in stuttgart-things
+# clusters/labul/proxmox/machinery-labul-fleet-state/environmentconfigs.yaml
+# (stuttgart-things#5016 A3). Nothing secret -- issuer, audiences, CA, claims.
+# certificateAuthority is left out here; the lab file has its PKI CA.
+apiVersion: apiextensions.crossplane.io/v1beta1
+kind: EnvironmentConfig
+metadata:
+  name: rancher-cluster-authn
+  labels:
+    rancher-cluster.resources.stuttgart-things.com/environment: rancher-authn
+data:
+  distro: k3s
+  kubernetesVersion: v1.36.4+k3s1
+  providerConfigRef: in-cluster
+  rancherNamespace: fleet-default
+  rancherProviderConfigRef: rancher-mgmt
+  apiserverAuthenticationConfig: |
+    apiVersion: apiserver.config.k8s.io/v1
+    kind: AuthenticationConfiguration
+    jwt:
+      - issuer:
+          url: https://zitadel.example.com
+          audiences:
+            - "100000000000000001"
+            - "100000000000000002"
+          audienceMatchPolicy: MatchAny
+        claimMappings:
+          username:
+            claim: email
+            prefix: "zitadel:"
+          groups:
+            expression: 'dyn(claims[?"urn:zitadel:iam:org:project:roles"].orValue({})).map(r, "zitadel:" + r)'

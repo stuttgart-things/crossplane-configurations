@@ -1,0 +1,274 @@
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: RancherCluster
+metadata:
+  name: k3s-apiserver-authn
+  namespace: default
+spec:
+  crossplane:
+    resourceRefs:
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: k3s-apiserver-authn-4527dc7b1f90
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: k3s-apiserver-authn-7295b1f42130
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: k3s-apiserver-authn-74aa63cb23c1
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: k3s-apiserver-authn-kubeconfig-bridge
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: k3s-apiserver-authn-providerconfig
+status:
+  clusterProviderConfig: k3s-apiserver-authn
+  conditions:
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: WatchCircuitClosed
+    status: "True"
+    type: Responsive
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: ReconcileSuccess
+    status: "True"
+    type: Synced
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    message: 'Unready resources: k3s-apiserver-authn-apiserver-authn, k3s-apiserver-authn-bootstrap-namespace,
+      k3s-apiserver-authn-cluster, and 2 more'
+    reason: Creating
+    status: "False"
+    type: Ready
+  kubeconfigSecret: k3s-apiserver-authn-kubeconfig
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: k3s-apiserver-authn-apiserver-authn
+  generateName: k3s-apiserver-authn-
+  labels:
+    app.kubernetes.io/instance: k3s-apiserver-authn-apiserver-authn
+    app.kubernetes.io/managed-by: crossplane
+    app.kubernetes.io/name: rancher-cluster
+    crossplane.io/composite: k3s-apiserver-authn
+  name: k3s-apiserver-authn-7295b1f42130
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: RancherCluster
+    name: k3s-apiserver-authn
+    uid: 32310542-e01f-505a-b331-b7eff26465df
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      data:
+        authentication-config.yaml: |
+          apiVersion: apiserver.config.k8s.io/v1
+          kind: AuthenticationConfiguration
+          jwt:
+            - issuer:
+                url: https://zitadel.example.com
+                audiences:
+                  - "100000000000000001"
+                  - "100000000000000002"
+                audienceMatchPolicy: MatchAny
+              claimMappings:
+                username:
+                  claim: email
+                  prefix: "zitadel:"
+                groups:
+                  expression: 'dyn(claims[?"urn:zitadel:iam:org:project:roles"].orValue({})).map(r, "zitadel:" + r)'
+      kind: ConfigMap
+      metadata:
+        annotations:
+          rke.cattle.io/object-authorized-for-clusters: k3s-apiserver-authn
+        name: k3s-apiserver-authn-apiserver-authn
+        namespace: fleet-default
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: rancher-mgmt
+  readiness:
+    celQuery: object.metadata.uid != ""
+    policy: DeriveFromCelQuery
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: k3s-apiserver-authn-bootstrap-namespace
+  generateName: k3s-apiserver-authn-
+  labels:
+    app.kubernetes.io/instance: k3s-apiserver-authn-bootstrap-namespace
+    app.kubernetes.io/managed-by: crossplane
+    app.kubernetes.io/name: rancher-cluster
+    crossplane.io/composite: k3s-apiserver-authn
+  name: k3s-apiserver-authn-4527dc7b1f90
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: RancherCluster
+    name: k3s-apiserver-authn
+    uid: 32310542-e01f-505a-b331-b7eff26465df
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: crossplane-bootstrap
+  managementPolicies:
+  - Observe
+  - Create
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: k3s-apiserver-authn
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: k3s-apiserver-authn-cluster
+  generateName: k3s-apiserver-authn-
+  labels:
+    app.kubernetes.io/instance: k3s-apiserver-authn-cluster
+    app.kubernetes.io/managed-by: crossplane
+    app.kubernetes.io/name: rancher-cluster
+    crossplane.io/composite: k3s-apiserver-authn
+  name: k3s-apiserver-authn-74aa63cb23c1
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: RancherCluster
+    name: k3s-apiserver-authn
+    uid: 32310542-e01f-505a-b331-b7eff26465df
+spec:
+  forProvider:
+    manifest:
+      apiVersion: provisioning.cattle.io/v1
+      kind: Cluster
+      metadata:
+        name: k3s-apiserver-authn
+        namespace: fleet-default
+      spec:
+        kubernetesVersion: v1.36.4+k3s1
+        rkeConfig:
+          machineGlobalConfig:
+            disable:
+            - traefik
+            - servicelb
+            disable-kube-proxy: true
+            disable-network-policy: true
+            flannel-backend: none
+            kube-apiserver-arg:
+            - audit-log-maxage=30
+            - authentication-config=/etc/rancher/k3s/authentication-config.yaml
+          machineSelectorFiles:
+          - fileSources:
+            - configMap:
+                items:
+                - key: authentication-config.yaml
+                  path: /etc/rancher/k3s/authentication-config.yaml
+                  permissions: "0600"
+                name: k3s-apiserver-authn-apiserver-authn
+            machineLabelSelector:
+              matchLabels:
+                rke.cattle.io/control-plane-role: "true"
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: rancher-mgmt
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: k3s-apiserver-authn-kubeconfig-bridge
+  labels:
+    app.kubernetes.io/instance: k3s-apiserver-authn-kubeconfig-bridge
+    app.kubernetes.io/managed-by: crossplane
+    app.kubernetes.io/name: rancher-cluster
+    crossplane.io/composite: k3s-apiserver-authn
+  name: k3s-apiserver-authn-kubeconfig-bridge
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: RancherCluster
+    name: k3s-apiserver-authn
+    uid: 32310542-e01f-505a-b331-b7eff26465df
+spec:
+  connectionDetails:
+  - apiVersion: v1
+    fieldPath: data.value
+    kind: Secret
+    name: k3s-apiserver-authn-kubeconfig
+    namespace: fleet-default
+    toConnectionSecretKey: value
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: k3s-apiserver-authn-kubeconfig
+        namespace: fleet-default
+  managementPolicies:
+  - Observe
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: rancher-mgmt
+  writeConnectionSecretToRef:
+    name: k3s-apiserver-authn-kubeconfig-bridged
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: k3s-apiserver-authn-providerconfig
+  labels:
+    app.kubernetes.io/instance: k3s-apiserver-authn-providerconfig
+    app.kubernetes.io/managed-by: crossplane
+    app.kubernetes.io/name: rancher-cluster
+    crossplane.io/composite: k3s-apiserver-authn
+  name: k3s-apiserver-authn-providerconfig
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: RancherCluster
+    name: k3s-apiserver-authn
+    uid: 32310542-e01f-505a-b331-b7eff26465df
+spec:
+  forProvider:
+    manifest:
+      apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: ClusterProviderConfig
+      metadata:
+        name: k3s-apiserver-authn
+      spec:
+        credentials:
+          secretRef:
+            key: value
+            name: k3s-apiserver-authn-kubeconfig-bridged
+            namespace: default
+          source: Secret
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: in-cluster
+  readiness:
+    celQuery: object.metadata.uid != ""
+    policy: DeriveFromCelQuery

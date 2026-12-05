@@ -155,6 +155,27 @@ spec:
                     so a misspelled key reaches the cluster and is rejected there,
                     not at admission.
                   x-kubernetes-preserve-unknown-fields: true
+                apiserverAuthentication:
+                  type: object
+                  description: >-
+                    kube-apiserver `--authentication-config` (structured
+                    authentication, OIDC logins). Opt-in: with `enabled: true`
+                    the Composition puts the EnvironmentConfig's
+                    `apiserverAuthenticationConfig` into a ConfigMap
+                    `<name>-apiserver-authn` in the Rancher namespace, has Rancher
+                    copy it to every control-plane machine
+                    (`rkeConfig.machineSelectorFiles`, to
+                    `/etc/rancher/<k3s|rke2>/authentication-config.yaml`) and
+                    appends `authentication-config=<path>` to
+                    `machineGlobalConfig.kube-apiserver-arg`. Render errors: no
+                    file in the environment, `--oidc-*` args next to it, or an
+                    apiVersion that does not fit the Kubernetes version (v1 from
+                    1.34, v1beta1 before). Turning it on for a running cluster
+                    restarts its apiserver.
+                  properties:
+                    enabled:
+                      type: boolean
+                      default: false
                 nodeRegistration:
                   type: object
                   description: >-
