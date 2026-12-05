@@ -112,6 +112,7 @@ can be granted its own profile. Crossplane aggregates this XRD's roles into
 | `examples/profiles/dapr-workflows.yaml` | **dapr-workflows** — mount `cicd`, suffix `-dapr-workflows`: owns the redis password, four tokens shared |
 | `examples/profiles/harbor.yaml` | **harbor** — mount `cicd`, suffix `-harbor`: seven generated keys; htpasswd and token key are derived elsewhere |
 | `examples/profiles/zot.yaml` | **zot** — mount `cicd`, suffix `-zot`: the admin password |
+| `examples/profiles/argocd.yaml` | **argocd** — mount `cicd`, suffix `-argocd`: `serverSecretKey` for a cluster's own Argo CD (`argocd-secret`); the OIDC client is a ZitadelOidcClient's entry `<cluster>-argocd-oidc` |
 | `examples/xr-max.yaml` | synthetic `demo-max` — every field |
 
 Render fixtures (the profiles `xr-min` and `xr-max` read) are in

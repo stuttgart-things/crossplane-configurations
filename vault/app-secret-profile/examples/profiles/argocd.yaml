@@ -1,0 +1,18 @@
+# argocd -- a cluster's own Argo CD next to the central one (stuttgart-things/argocd
+# cicd/argo-cd, stuttgart-things/stuttgart-things#5364). serverSecretKey becomes
+# argocd-secret's server.secretkey, which signs sessions: from Vault, so a
+# reinstall keeps everyone logged in. There is no admin password, the local
+# admin is off (ZITADEL only). The OIDC client is NOT here: a ZitadelOidcClient
+# owns its own entry, <cluster>-argocd-oidc in the same mount.
+apiVersion: secrets.stuttgart-things.com/v1alpha1
+kind: AppSecretProfile
+metadata:
+  name: argocd
+spec:
+  mount: cicd
+  entries:
+    - suffix: "-argocd"
+      keys:
+        serverSecretKey:
+          generate: {length: 32}
+          overridable: true
