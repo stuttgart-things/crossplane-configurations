@@ -847,6 +847,19 @@ For a **split control plane** (`rancherProviderConfigRef` set), additionally:
   `spec.rancherNamespace` on the Rancher cluster (the bridge `Object` Observes
   `<name>-kubeconfig` there).
 
+For **`apiserverAuthentication.enabled`** (v0.13.0), additionally:
+
+- The identity behind `rancherProviderConfigRef` must be able to **manage
+  ConfigMaps** in `spec.rancherNamespace` on the Rancher cluster
+  (get/list/watch/create/update/patch/delete): `<name>-apiserver-authn` is
+  composed there. A Role that only grants `clusters` and `secrets`, as the
+  LabUL `crossplane-machinery` one did, leaves the Object at `configmaps ... is
+  forbidden`. The Rancher Cluster already carries `machineSelectorFiles`, so
+  Rancher holds the node's plan back until the ConfigMap exists, and a join
+  stage that waits a fixed time for k3s/rke2 can give up first
+  (stuttgart-things#5378, `labul-stack-test2`).
+- The EnvironmentConfig carries `apiserverAuthenticationConfig`.
+
 For **`infrastructure: harvester`**, additionally:
 
 - A Harvester cloud credential exists on the Rancher cluster (Rancher UI →
