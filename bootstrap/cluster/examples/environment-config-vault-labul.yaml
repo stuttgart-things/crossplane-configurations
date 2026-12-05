@@ -55,6 +55,10 @@ data:
       openrouter:
         mount: homerun2
         entry: _openrouter
+      # GitHub read token of a cluster's own Argo CD (AppSecretProfile argocd).
+      argocd-git:
+        mount: cicd
+        entry: _argocd-git
     # Entries live fleets still read from hand-seeded paths. A cluster whose
     # derived entry lands on one fails the order — the writer policy only grants
     # read there anyway. Drop once homerun2-test1 migrates (#464 step 7).
