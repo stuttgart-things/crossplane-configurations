@@ -438,6 +438,19 @@ spec:
                               mount is adopted by path and never deleted (no Delete in its
                               managementPolicies), so a teardown keeps the secrets.
                               provider-vault only.
+                          ownKvProviderConfigRef:
+                            type: string
+                            maxLength: 253
+                            description: >-
+                              The provider-vault ClusterProviderConfig that creates the
+                              own mount and its policy xp-{clusterName}-{name}-own — and
+                              only those. Unset: the auth's vaultProviderConfigRef, then
+                              the issuer's. For a Vault where the issuer's credential may
+                              not create mounts (LabUL: vault-cluster-eso, AppRole
+                              cluster-eso-provisioner, stuttgart-things#5016 A2). The
+                              auth itself stays where it is, so a local auth stays in
+                              the issuer's VaultK8sAuth and nothing has to be adopted.
+                              Needs ownKvMount; a render error otherwise (v0.10.0).
                           policies:
                             type: array
                             description: >-

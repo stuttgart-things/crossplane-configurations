@@ -1,0 +1,41 @@
+---
+# One Vault, LabUL's shape (stuttgart-things#5016 A2): cert-manager and
+# External Secrets share the issuer's Vault, but the issuer's credential may
+# not create mounts.
+#
+# The `eso` auth stays LOCAL -- no vaultProviderConfigRef, so it lives in the
+# issuer's VaultK8sAuth and an existing cluster has nothing to adopt. Only the
+# own KV v2 mount `labul-x` and the policy xp-labul-x-eso-own go through
+# `ownKvProviderConfigRef` (vault-cluster-eso, an AppRole allowed to create
+# mounts). Without it they fall back to the auth's provider config, then the
+# issuer's.
+#
+# `ownKvProviderConfigRef` needs `ownKvMount`; the render fails otherwise.
+#
+# In a ClusterStack xplane-cluster (>= 0.30.0) derives this from the
+# environment's vault.eso.mountProviderConfigName and the order's
+# `secretStores: [own]`.
+apiVersion: config.stuttgart-things.com/v1alpha1
+kind: Platform
+metadata:
+  name: labul-x-platform
+  namespace: default
+spec:
+  clusterName: labul-x
+  vaultIssuer:
+    enabled: true
+    authProvider: provider-vault
+    vaultProviderConfigRef: vault-labul
+    vaultAddr: https://vault.example.labul.sva.de:8200
+    pkiMount: pki
+    pkiRole: labul
+    tokenPolicies: ["pki-issue-labul"]
+    caSourceSecret: vault-pki-source-ca-labul # pragma: allowlist secret
+    reviewerSecret: labul-x-reviewer # pragma: allowlist secret
+    additionalAuths:
+      - name: eso
+        ownKvMount: true
+        ownKvProviderConfigRef: vault-cluster-eso
+        boundServiceAccountNames: ["eso"]
+        boundServiceAccountNamespaces: ["external-secrets"]
+        createServiceAccounts: true
