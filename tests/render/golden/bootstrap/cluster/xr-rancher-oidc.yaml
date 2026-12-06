@@ -1,0 +1,359 @@
+---
+apiVersion: config.stuttgart-things.com/v1alpha1
+kind: ClusterStack
+metadata:
+  name: rke2-rancher-oidc
+  namespace: default
+spec:
+  crossplane:
+    resourceRefs:
+    - apiVersion: opentofu.m.upbound.io/v1beta1
+      kind: Workspace
+      name: rke2-rancher-oidc-kubeconfig-vault
+    - apiVersion: resources.stuttgart-things.com/v1alpha1
+      kind: RancherCluster
+      name: rke2-rancher-oidc-rancher
+    - apiVersion: vault.stuttgart-things.com/v1alpha1
+      kind: VaultSecretSet
+      name: rke2-rancher-oidc-secrets-homerun2
+    - apiVersion: vault.stuttgart-things.com/v1alpha1
+      kind: VaultSecretSet
+      name: rke2-rancher-oidc-secrets-schmetterpause
+status:
+  conditions:
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: WatchCircuitClosed
+    status: "True"
+    type: Responsive
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: ReconcileSuccess
+    status: "True"
+    type: Synced
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    message: 'Unready resources: app-secrets-homerun2, app-secrets-schmetterpause,
+      kubeconfig-vault, and 1 more'
+    reason: Creating
+    status: "False"
+    type: Ready
+  ready: false
+  share:
+    clusterName: rke2-rancher-oidc
+    cniOwnership: platform
+  stage: rancher
+  stages:
+    access:
+      emitted: false
+      ready: false
+    appSecrets:
+      profiles:
+      - homerun2
+      - schmetterpause
+      - zaehlwerk
+      - tabletennis
+      ready: false
+      resolved: true
+      sets:
+      - rke2-rancher-oidc-secrets-homerun2
+      - rke2-rancher-oidc-secrets-schmetterpause
+    baseos:
+      succeeded: false
+    distribution:
+      emitted: false
+      succeeded: false
+    join:
+      emitted: false
+      succeeded: false
+    kubeconfig:
+      emitted: false
+      succeeded: false
+    kubeconfigVault:
+      emitted: true
+      ready: false
+    managementPlane:
+      emitted: false
+      ready: false
+    platform:
+      emitted: false
+      ready: false
+    rancher:
+      emitted: true
+      nodeCommandSecret: ""
+    vm:
+      ip: ""
+      ready: false
+---
+apiVersion: vault.stuttgart-things.com/v1alpha1
+kind: VaultSecretSet
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: app-secrets-homerun2
+  labels:
+    crossplane.io/composite: rke2-rancher-oidc
+  name: rke2-rancher-oidc-secrets-homerun2
+  namespace: default
+  ownerReferences:
+  - apiVersion: config.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: ClusterStack
+    name: rke2-rancher-oidc
+    uid: dac01eac-6fea-5c7c-801c-61fca572f64c
+spec:
+  mount:
+    create: false
+    path: homerun2
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: vault-cluster-secrets
+  secrets:
+  - data:
+    - generate:
+        charset: alphanumeric
+        length: 32
+      key: authToken
+    - generate:
+        charset: alphanumeric
+        length: 32
+      key: redisPassword
+    - generate:
+        charset: alphanumeric
+        length: 32
+      key: schedulePitcherAuthToken
+    deleteAllVersions: true
+    path: rke2-rancher-oidc
+---
+apiVersion: vault.stuttgart-things.com/v1alpha1
+kind: VaultSecretSet
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: app-secrets-schmetterpause
+  labels:
+    crossplane.io/composite: rke2-rancher-oidc
+  name: rke2-rancher-oidc-secrets-schmetterpause
+  namespace: default
+  ownerReferences:
+  - apiVersion: config.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: ClusterStack
+    name: rke2-rancher-oidc
+    uid: dac01eac-6fea-5c7c-801c-61fca572f64c
+spec:
+  mount:
+    create: false
+    path: schmetterpause
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: vault-cluster-secrets
+  secrets:
+  - data:
+    - generate:
+        charset: alphanumeric
+        length: 32
+      key: password
+    - generate:
+        charset: alphanumeric
+        length: 64
+      key: session-key
+    - key: username
+      value: schmetterpause
+    deleteAllVersions: true
+    path: rke2-rancher-oidc
+  - data:
+    - generate:
+        charset: alphanumeric
+        length: 32
+      key: token
+    deleteAllVersions: true
+    path: rke2-rancher-oidc-scoreboard
+  - data:
+    - generate:
+        charset: alphanumeric
+        length: 32
+      key: token
+    deleteAllVersions: true
+    path: rke2-rancher-oidc-kiosk
+---
+apiVersion: opentofu.m.upbound.io/v1beta1
+kind: Workspace
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: kubeconfig-vault
+  labels:
+    crossplane.io/composite: rke2-rancher-oidc
+  name: rke2-rancher-oidc-kubeconfig-vault
+  namespace: default
+  ownerReferences:
+  - apiVersion: config.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: ClusterStack
+    name: rke2-rancher-oidc
+    uid: dac01eac-6fea-5c7c-801c-61fca572f64c
+spec:
+  forProvider:
+    module: |
+      terraform {
+        required_providers {
+          vault = {
+            source  = "hashicorp/vault"
+            version = "~> 3.25"
+          }
+        }
+      }
+
+      variable "vault_addr" {
+        type = string
+      }
+
+      variable "metadata_path" {
+        type = string
+      }
+
+      variable "cluster_name" {
+        type = string
+      }
+
+      variable "vault_role_id" {
+        type = string
+      }
+
+      variable "vault_secret_id" {
+        type      = string
+        sensitive = true
+      }
+
+      provider "vault" {
+        address          = var.vault_addr
+        skip_tls_verify  = true
+        skip_child_token = true
+
+        auth_login {
+          path = "auth/approle/login"
+          parameters = {
+            role_id   = var.vault_role_id
+            secret_id = var.vault_secret_id
+          }
+        }
+      }
+
+      # Owns the ENTRY, never its content: the join play writes the kubeconfig into
+      # <mount>/data/<cluster> and keeps writing new versions. Writing custom_metadata
+      # is what marks the entry as Crossplane-owned; destroying this resource DELETEs
+      # the metadata path, and with it every version.
+      #
+      # disable_read: a GET on the metadata path returns a different shape than the
+      # POST takes, so reading it back would diff forever.
+      resource "vault_generic_endpoint" "kubeconfig_metadata" {
+        path                 = var.metadata_path
+        disable_read         = true
+        ignore_absent_fields = true
+
+        data_json = jsonencode({
+          custom_metadata = {
+            "managed-by" = "crossplane"
+            "cluster"    = var.cluster_name
+          }
+        })
+      }
+    source: Inline
+    varFiles:
+    - format: HCL
+      secretKeyRef:
+        key: terraform.tfvars
+        name: vault-kubeconfig-writer
+      source: SecretKey
+    vars:
+    - key: vault_addr
+      value: https://vault.infra.sthings-vsphere.labul.sva.de
+    - key: metadata_path
+      value: kubeconfigs/metadata/rke2-rancher-oidc
+    - key: cluster_name
+      value: rke2-rancher-oidc
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: in-cluster
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: RancherCluster
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: rancher
+  labels:
+    crossplane.io/composite: rke2-rancher-oidc
+  name: rke2-rancher-oidc-rancher
+  namespace: default
+  ownerReferences:
+  - apiVersion: config.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: ClusterStack
+    name: rke2-rancher-oidc
+    uid: dac01eac-6fea-5c7c-801c-61fca572f64c
+spec:
+  apiserverAuthentication:
+    enabled: true
+  argocd:
+    annotations:
+      cicd-platform.stuttgart-things.com/storage-class: openebs-hostpath
+      clusterbook.stuttgart-things.com/vault-server: https://vault.infra.sthings-vsphere.labul.sva.de
+      clusterbook.stuttgart-things.com/wildcard-issuer-name: vault-pki-k8s
+      external-secrets.stuttgart-things.com/kv-mounts: observability,homerun2,schmetterpause
+      homerun2-platform.stuttgart-things.com/homerun2-secret-key: rke2-rancher-oidc
+      homerun2-platform.stuttgart-things.com/homerun2-secret-store: vault-homerun2
+      homerun2-platform.stuttgart-things.com/secret-store: vault-homerun2
+      homerun2-platform.stuttgart-things.com/shared-git-pat-secret-key: _git-pat
+      homerun2-platform.stuttgart-things.com/shared-git-pat-secret-store: vault-homerun2
+      homerun2-platform.stuttgart-things.com/shared-openrouter-secret-key: _openrouter
+      homerun2-platform.stuttgart-things.com/shared-openrouter-secret-store: vault-homerun2
+      homerun2-platform.stuttgart-things.com/shared-teams-webhook-secret-key: _teams-webhook
+      homerun2-platform.stuttgart-things.com/shared-teams-webhook-secret-store: vault-homerun2
+      homerun2-platform.stuttgart-things.com/storage-class: openebs-hostpath
+      observability-platform.stuttgart-things.com/alert-webhook-secret-key: _omni-pitcher
+      observability-platform.stuttgart-things.com/alert-webhook-url: https://omni.platform.sthings-vsphere.labul.sva.de/pitch/grafana
+      observability-platform.stuttgart-things.com/secret-store: vault-observability
+      observability-platform.stuttgart-things.com/storage-class: openebs-hostpath
+      tabletennis-platform.stuttgart-things.com/homerun2-secret-key: rke2-rancher-oidc
+      tabletennis-platform.stuttgart-things.com/homerun2-secret-store: vault-homerun2
+      tabletennis-platform.stuttgart-things.com/schmetterpause-secret-key: rke2-rancher-oidc
+      tabletennis-platform.stuttgart-things.com/schmetterpause-secret-store: vault-schmetterpause
+      tabletennis-platform.stuttgart-things.com/shared-object-store-backup-secret-key: _backup
+      tabletennis-platform.stuttgart-things.com/shared-object-store-backup-secret-store: vault-schmetterpause
+    labels:
+      auto-project: "true"
+      env: LabUL
+      homerun2-platform: "true"
+      homerun2-platform.stuttgart-things.com/secrets-config: "true"
+      network-platform: "true"
+      network-platform/cert-manager-vault-pki: "false"
+      network-platform/cilium-gateway-secondary: "false"
+      observability-platform: "true"
+      observability-platform.stuttgart-things.com/secrets-config: "true"
+      security-platform: "true"
+      security-platform/external-secrets-stores: "true"
+      security-platform/oidc-rbac: "true"
+      storage-platform: "true"
+      storage-platform/cloudnative-pg: "true"
+      storage-platform/cloudnative-pg-barman: "true"
+      storage-platform/longhorn: "false"
+      storage-platform/nfs-csi-install: "false"
+      storage-platform/nfs-csi-storageclasses: "false"
+      tabletennis-platform: "true"
+      tabletennis-platform.stuttgart-things.com/secrets-config: "true"
+    register: true
+    reservation:
+      enabled: true
+      networkKey: 10.31.102
+  environmentConfig: rancher-join-test
+  kubernetesVersion: v1.36.4+rke2r1
+  machineGlobalConfig:
+    cni: none
+    disable:
+    - rke2-traefik-crd
+    - rke2-gateway-api-crd
+    disable-kube-proxy: true
+    ingress-controller: none
+  name: rke2-rancher-oidc
+  nodeRegistration:
+    publish: true
+    secretNamespace: tekton-ci
