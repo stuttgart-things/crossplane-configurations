@@ -90,6 +90,9 @@ data:
     zitadel:
       domain: zitadel.infra.sthings-vsphere.labul.sva.de
       credentialsSecretName: zitadel-terraform  # pragma: allowlist secret
+      # The org by ID (cluster >= v0.22.0): the narrow machine key has only
+      # org roles and may not look the org up by name (instance level).
+      # orgId: "<zitadel-portal-config output org_id>"
     # opentofu ClusterProviderConfig: LabUL MinIO bucket tofu-state.
     stateProviderConfigName: s3
     # Redirects go to https://<app>.<cluster>.<clusterDomain> -- the zone

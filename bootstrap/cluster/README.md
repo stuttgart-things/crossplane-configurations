@@ -172,12 +172,13 @@ stuttgart-things#5016 A4, xplane-cluster 0.31.0. With the profile `argocd`, `spe
 | ZITADEL app `argocd-<cluster>`, project `oidc.projects.argocd` | EnvironmentConfig |
 | redirect `https://argocd.<cluster>.<oidc.clusterDomain>/auth/callback` | EnvironmentConfig |
 | ZITADEL domain, machine-key Secret `oidc.zitadel.credentialsSecretName` (stack's namespace), tofu state `oidc.stateProviderConfigName` | EnvironmentConfig |
+| org by ID `oidc.zitadel.orgId` (optional, v0.22.0, xplane-cluster 0.33.0) — the client then does no org lookup by name. That lookup lists orgs at instance level, so a machine key with only org roles fails with PermissionDenied (AUTH-5mWD2, labul-stack-test3) | EnvironmentConfig |
 | Vault `<cicd>/<cluster>-argocd-oidc` through `vault.writer.providerConfigName` | AppSecretProfile `argocd` — what appset-argo-cd reads as `<argocd-secret-key>-oidc` |
 
 - **Opt-in.** A cluster whose client was ordered by hand (apps-dev, on machinery-dev) must leave it off, or ZITADEL gets a second app.
 - **Owned by the stack** (`releaseOnDelete: false`): deleting the stack or switching it off removes the ZITADEL app and the Vault entry; `platformEnabled: false` keeps them.
 - **Render errors:** a non-rancher distribution, no profile `argocd`, a missing `oidc` key.
-- **Cluster preconditions:** the zitadel-oidc-client Configuration (`dependsOn`, >= v0.2.0), the machine-key Secret in the stack's namespace, the state and writer CPCs, the lab CA in provider-opentofu (see its README), and the ZITADEL project.
+- **Cluster preconditions:** the zitadel-oidc-client Configuration (`dependsOn`, >= v0.3.0 since v0.22.0), the machine-key Secret in the stack's namespace, the state and writer CPCs, the lab CA in provider-opentofu (see its README), and the ZITADEL project.
 
 See [`examples/xr-rancher-argocd-oidc.yaml`](examples/xr-rancher-argocd-oidc.yaml).
 
