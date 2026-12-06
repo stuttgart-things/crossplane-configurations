@@ -159,6 +159,7 @@ data:
 - **The render fails** on a hand-written `tokenPolicies` (on `vaultIssuer` or any `additionalAuths` entry), a hand-written `eso` entry, a store the environment does not map (the map is an allow-list — `secretStores: [kubeconfigs]` is rejected), and missing `certManagerPolicies` while the issuer is enabled.
 - **The ansible path is unchanged**: seed-labda-1 passes `tokenPolicies` today; closing it there is a migration of its own.
 - **Cluster precondition** for rancher mode: that EnvironmentConfig. Every policy it names must exist in Vault — a role referencing a missing policy is accepted and silently grants nothing.
+- **Own mounts through a credential of their own (v0.19.0, xplane-cluster 0.30.0, platform >= v0.10.0).** `vault.eso: {ownMount: true, mountProviderConfigName: vault-cluster-eso}` without `providerConfigName` keeps the `eso` auth on the issuer's Vault and in its VaultK8sAuth — nothing for a live order to adopt — and only the mount `<cluster>` plus the policy `xp-<cluster>-eso-own` go through `vault-cluster-eso` (AppRole `cluster-eso-provisioner`), for orders with `secretStores: [own]`. Orders without `own` render exactly as before. `mountProviderConfigName` without `ownMount` fails the render (LabUL, stuttgart-things#5016 A2).
 
 See [`examples/xr-rancher.yaml`](examples/xr-rancher.yaml) for the complete order.
 

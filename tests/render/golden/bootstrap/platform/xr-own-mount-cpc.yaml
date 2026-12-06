@@ -1,0 +1,324 @@
+---
+apiVersion: config.stuttgart-things.com/v1alpha1
+kind: Platform
+metadata:
+  name: labul-x-platform
+  namespace: default
+spec:
+  crossplane:
+    resourceRefs:
+    - apiVersion: config.stuttgart-things.com/v1alpha1
+      kind: FluxInit
+      name: labul-x-platform-flux-init
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: labul-x-platform-auth-ns-external-secrets
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: labul-x-platform-auth-sa-external-secrets-eso
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: labul-x-platform-cert-manager-observe
+    - apiVersion: vault.stuttgart-things.com/v1alpha1
+      kind: VaultK8sAuth
+      name: labul-x-platform-vault-auth
+    - apiVersion: vault.vault.m.upbound.io/v1alpha1
+      kind: Mount
+      name: labul-x-platform-kv-eso
+    - apiVersion: vault.vault.m.upbound.io/v1alpha1
+      kind: Policy
+      name: labul-x-platform-kv-eso-policy
+status:
+  componentCount: 2
+  components:
+    cilium:
+      enabled: false
+      gatewayName: cilium-gateway
+      gatewayReady: false
+      loadBalancerReady: false
+      networkKey: ""
+      ready: false
+    clusterSecrets:
+      enabled: false
+      entry: ""
+      mount: observability
+      ready: false
+    cni:
+      enabled: false
+      provider: ""
+      ready: false
+      version: ""
+    fluxApps:
+      appCount: 0
+      enabled: false
+      pendingCount: 0
+      pendingSubstitutions: []
+      ready: false
+      readyCount: 0
+    fluxInit:
+      enabled: true
+      instanceReady: false
+      operatorReady: false
+      ready: false
+      sourceCount: 0
+      sourcesReady: false
+    ipReservation:
+      domain: ""
+      enabled: false
+      fqdn: ""
+      ipAddresses: []
+      networkKey: ""
+      ready: false
+      zone: ""
+    vaultIssuer:
+      authReady: false
+      auths: {}
+      caReady: false
+      certManagerReady: false
+      enabled: true
+      issuerReady: false
+      ready: false
+      serviceAccounts:
+      - external-secrets/eso
+      waitingForCertManager: true
+  conditions:
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: WatchCircuitClosed
+    status: "True"
+    type: Responsive
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    message: no components are waiting on a discovered value
+    reason: AllSupplied
+    status: "False"
+    type: PendingSubstitutions
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: ReconcileSuccess
+    status: "True"
+    type: Synced
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    message: 'Unready resources: labul-x-platform-auth-ns-external-secrets, labul-x-platform-auth-sa-external-secrets-eso,
+      labul-x-platform-cert-manager-observe, and 4 more'
+    reason: Creating
+    status: "False"
+    type: Ready
+  ready: false
+  readyComponents: 0
+  shared:
+    clusterName: labul-x
+    helmProviderConfigRef: labul-x-helm
+    kubernetesProviderConfigRef: labul-x-kubernetes
+    namespace: flux-system
+    observeProviderConfigRef: in-cluster
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: labul-x-platform-auth-ns-external-secrets
+  labels:
+    crossplane.io/composite: labul-x-platform
+  name: labul-x-platform-auth-ns-external-secrets
+  namespace: default
+  ownerReferences:
+  - apiVersion: config.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: Platform
+    name: labul-x-platform
+    uid: 9ce9e70f-6390-5c4f-9e86-c5639f694376
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: external-secrets
+  managementPolicies:
+  - Observe
+  - Create
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: labul-x-kubernetes
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: labul-x-platform-auth-sa-external-secrets-eso
+  labels:
+    crossplane.io/composite: labul-x-platform
+  name: labul-x-platform-auth-sa-external-secrets-eso
+  namespace: default
+  ownerReferences:
+  - apiVersion: config.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: Platform
+    name: labul-x-platform
+    uid: 9ce9e70f-6390-5c4f-9e86-c5639f694376
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: eso
+        namespace: external-secrets
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: labul-x-kubernetes
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: labul-x-platform-cert-manager-observe
+  labels:
+    crossplane.io/composite: labul-x-platform
+  name: labul-x-platform-cert-manager-observe
+  namespace: default
+  ownerReferences:
+  - apiVersion: config.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: Platform
+    name: labul-x-platform
+    uid: 9ce9e70f-6390-5c4f-9e86-c5639f694376
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Endpoints
+      metadata:
+        name: cert-manager-webhook
+        namespace: cert-manager
+  managementPolicies:
+  - Observe
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: labul-x-kubernetes
+---
+apiVersion: config.stuttgart-things.com/v1alpha1
+kind: FluxInit
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: labul-x-platform-flux-init
+  labels:
+    crossplane.io/composite: labul-x-platform
+  name: labul-x-platform-flux-init
+  namespace: default
+  ownerReferences:
+  - apiVersion: config.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: Platform
+    name: labul-x-platform
+    uid: 9ce9e70f-6390-5c4f-9e86-c5639f694376
+spec:
+  clusterName: labul-x
+  helmProviderConfigRef: labul-x-helm
+  kubernetesProviderConfigRef: labul-x-kubernetes
+  namespace: flux-system
+  observeProviderConfigRef: in-cluster
+---
+apiVersion: vault.vault.m.upbound.io/v1alpha1
+kind: Mount
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: labul-x-platform-kv-eso
+    crossplane.io/external-name: labul-x
+  labels:
+    crossplane.io/composite: labul-x-platform
+  name: labul-x-platform-kv-eso
+  namespace: default
+  ownerReferences:
+  - apiVersion: config.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: Platform
+    name: labul-x-platform
+    uid: 9ce9e70f-6390-5c4f-9e86-c5639f694376
+spec:
+  forProvider:
+    description: KV v2 of cluster labul-x -- read by its External Secrets
+    options:
+      version: "2"
+    path: labul-x
+    type: kv
+  managementPolicies:
+  - Observe
+  - Create
+  - Update
+  - LateInitialize
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: vault-cluster-eso
+---
+apiVersion: vault.vault.m.upbound.io/v1alpha1
+kind: Policy
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: labul-x-platform-kv-eso-policy
+    crossplane.io/external-name: xp-labul-x-eso-own
+  labels:
+    crossplane.io/composite: labul-x-platform
+  name: labul-x-platform-kv-eso-policy
+  namespace: default
+  ownerReferences:
+  - apiVersion: config.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: Platform
+    name: labul-x-platform
+    uid: 9ce9e70f-6390-5c4f-9e86-c5639f694376
+spec:
+  forProvider:
+    name: xp-labul-x-eso-own
+    policy: |-
+      path "labul-x/data/*" { capabilities = ["read"] }
+      path "labul-x/metadata/*" { capabilities = ["read", "list"] }
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: vault-cluster-eso
+---
+apiVersion: vault.stuttgart-things.com/v1alpha1
+kind: VaultK8sAuth
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: labul-x-platform-vault-auth
+  labels:
+    crossplane.io/composite: labul-x-platform
+  name: labul-x-platform-vault-auth
+  namespace: default
+  ownerReferences:
+  - apiVersion: config.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: Platform
+    name: labul-x-platform
+    uid: 9ce9e70f-6390-5c4f-9e86-c5639f694376
+spec:
+  clusterName: labul-x
+  k8sAuths:
+  - backendConfig:
+      secretName: labul-x-reviewer
+    boundServiceAccountNames:
+    - cert-manager
+    boundServiceAccountNamespaces:
+    - cert-manager
+    name: certmanager
+    tokenPolicies:
+    - pki-issue-labul
+  - backendConfig:
+      secretName: labul-x-reviewer
+    boundServiceAccountNames:
+    - eso
+    boundServiceAccountNamespaces:
+    - external-secrets
+    name: eso
+    tokenPolicies:
+    - xp-labul-x-eso-own
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: vault-labul
+  vaultAddr: https://vault.example.labul.sva.de:8200

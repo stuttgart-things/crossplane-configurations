@@ -120,9 +120,9 @@ On the target cluster that becomes the flux-operator Deployment plus the Flux co
 
 | What | Version | Where it comes from |
 |---|---|---|
-| `platform` Configuration | `v0.7.2` | [`crossplane.yaml`](crossplane.yaml) |
-| `xplane-platform` KCL module | `0.24.0` | [`apis/composition.yaml`](apis/composition.yaml) (OCI, pulled at render time) |
-| `xplane-flux-catalog` KCL module | `0.16.0` | dependency of `xplane-platform` — the app definitions |
+| `platform` Configuration | `v0.10.0` | [`crossplane.yaml`](crossplane.yaml) |
+| `xplane-platform` KCL module | `0.27.0` | [`apis/composition.yaml`](apis/composition.yaml) (OCI, pulled at render time) |
+| `xplane-flux-catalog` KCL module | `0.19.0` | dependency of `xplane-platform` — the app definitions |
 | Crossplane | `>=v2.1.3` | `crossplane.yaml` |
 | `cni` Configuration | `>=v0.1.0` | `dependsOn` — pulled automatically |
 | `xplane-cni` KCL module | `0.1.0` | cni's Composition (OCI, pulled at render time) |
@@ -385,6 +385,23 @@ vaultIssuer:
 composes every `(namespace, name)` pair the entry names, deduplicated. Opt-in **per auth** on purpose: cert-manager's auth binds the *chart's own* ServiceAccount, and composing a second one beside it would be wrong.
 
 The namespace is adopted rather than owned (`managementPolicies: [Observe, Create]`): external-secrets normally arrives with its own Argo CD app, so creating it only when it is missing keeps the ServiceAccount out of a retry loop until that app shows up — and nothing is ever modified or deleted.
+
+## An own KV mount through a provider config of its own (v0.10.0)
+
+`ownKvMount: true` composes the cluster's own KV v2 mount and the policy `xp-<cluster>-<auth>-own` with the auth's `vaultProviderConfigRef`, or the issuer's. On LabUL the issuer's credential may not create mounts, and moving the auth to a foreign provider config would put it into a VaultK8sAuth of its own — which a live cluster's existing auth mount then collides with (*path is already in use*, stuttgart-things#5347).
+
+`ownKvProviderConfigRef` names who creates **only** the mount and its policy:
+
+```yaml
+vaultIssuer:
+  vaultProviderConfigRef: vault-labul
+  additionalAuths:
+    - name: eso
+      ownKvMount: true
+      ownKvProviderConfigRef: vault-cluster-eso   # AppRole cluster-eso-provisioner
+```
+
+The auth stays local, so nothing has to be adopted. Without `ownKvMount` the field is a render error. See [`examples/xr-own-mount-cpc.yaml`](examples/xr-own-mount-cpc.yaml).
 
 ## The cluster's own secrets in Vault
 
