@@ -474,7 +474,8 @@ spec:
                     machine key, the project, the tofu state, the DNS zone of
                     the redirect URIs -- comes from the EnvironmentConfig's
                     `oidc` block, never from the order. Needs xplane-cluster
-                    0.31.0.
+                    0.31.0; oidc.zitadel.orgId (no org lookup by name, for a
+                    key with only org roles) needs 0.33.0 (v0.22.0).
                   properties:
                     argocd:
                       type: object
