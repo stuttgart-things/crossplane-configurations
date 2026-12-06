@@ -1,0 +1,141 @@
+---
+apiVersion: config.stuttgart-things.com/v1alpha1
+kind: ClusterStack
+metadata:
+  name: rke2-authn
+  namespace: crossplane-system
+spec:
+  crossplane:
+    resourceRefs:
+    - apiVersion: resources.stuttgart-things.com/v1alpha1
+      kind: AnsibleRun
+      name: rke2-authn-distribution
+    - apiVersion: resources.stuttgart-things.com/v1alpha1
+      kind: NativeProxmoxVM
+      name: rke2-authn-vm
+status:
+  conditions:
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: WatchCircuitClosed
+    status: "True"
+    type: Responsive
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: ReconcileSuccess
+    status: "True"
+    type: Synced
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    message: 'Unready resources: distribution'
+    reason: Creating
+    status: "False"
+    type: Ready
+  ready: false
+  share:
+    clusterName: rke2-authn
+    cniOwnership: self
+    ip: 10.31.102.150
+  stage: distribution
+  stages:
+    access:
+      emitted: false
+      ready: false
+    baseos:
+      succeeded: true
+    distribution:
+      emitted: true
+      succeeded: false
+    kubeconfig:
+      emitted: false
+      succeeded: false
+    managementPlane:
+      emitted: false
+      ready: false
+    platform:
+      emitted: false
+      ready: false
+    vm:
+      ip: 10.31.102.150
+      ready: true
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: AnsibleRun
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: distribution
+  labels:
+    crossplane.io/composite: rke2-authn
+  name: rke2-authn-distribution
+  namespace: crossplane-system
+  ownerReferences:
+  - apiVersion: config.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: ClusterStack
+    name: rke2-authn
+    uid: a20fea07-11ad-5902-b6c1-5a50d5852a73
+spec:
+  ansibleExtraCollections:
+  - https://github.com/stuttgart-things/ansible/releases/download/sthings-rke-26.1124.1555/sthings-rke-26.1124.1555.tar.gz
+  ansiblePlaybooks:
+  - sthings.rke.rke2_cluster
+  ansibleVarsFile:
+  - rke_state+-present
+  - rke2_k8s_version+-1.35.1
+  - rke2_release_kind+-rke2r1
+  - cluster_setup+-singlenode
+  - rke2_cni+-none
+  - install_cilium+-true
+  - disableKubeProxy+-true
+  - rke2_airgapped_installation+-true
+  - prepare_rancher_ha_nodes+-true
+  - install_helm_diff+-false
+  - fetched_kubeconfig_path+-/tmp/kubeconfig
+  - ansible_become+-true
+  - ansible_become_method+-sudo
+  - cluster_name+-rke2-authn
+  ansibleVarsInventory:
+  - initial_master_node+["10.31.102.150"]
+  - additional_master_nodes+[]
+  - workers+[]
+  crossplaneNamespace: crossplane-system
+  crossplaneObjectName: rke2-authn-distribution
+  crossplaneProviderConfig: in-cluster
+  installExtraCollections: "true"
+  namespace: tekton-ci
+  pipelineRunName: rke2-authn-distribution
+  varsFile: cmtlMl9hdXRoZW50aWNhdGlvbl9jb25maWc6CiAgYXBpVmVyc2lvbjogYXBpc2VydmVyLmNvbmZpZy5rOHMuaW8vdjEKICBraW5kOiBBdXRoZW50aWNhdGlvbkNvbmZpZ3VyYXRpb24KICBqd3Q6CiAgLSBpc3N1ZXI6CiAgICAgIHVybDogaHR0cHM6Ly96aXRhZGVsLmluZnJhLnN0aGluZ3MtdnNwaGVyZS5sYWJ1bC5zdmEuZGUKICAgICAgYXVkaWVuY2VzOgogICAgICAtICc0MDEwMjUyNjQ4MTA3ODczNDEnCiAgICAgIC0gJzQwMTAzMTMwNzM3Njc4Nzk4MScKICAgICAgYXVkaWVuY2VNYXRjaFBvbGljeTogTWF0Y2hBbnkKICAgICAgY2VydGlmaWNhdGVBdXRob3JpdHk6IHwKICAgICAgICAtLS0tLUJFR0lOIENFUlRJRklDQVRFLS0tLS0KICAgICAgICBNSUlEZ1RDQ0FtbWdBd0lCQWdJVVBuY2ZTVGRRWTB6NTh1OTNNaXRtME85emNVVXdEUVlKS29aSWh2Y05BUUVMCiAgICAgICAgQlFBd1NERUxNQWtHQTFVRUJoTUNSRVV4RERBS0JnTlZCQW9UQTNOMllURXJNQ2tHQTFVRUF4TWlhVzVtY21FdQogICAgICAgIGMzUm9hVzVuY3kxMmMzQm9aWEpsTG14aFluVnNMbk4yWVM1a1pUQWVGdzB5TmpBME1EWXdOekV5TXpGYUZ3MHoKICAgICAgICBOakEwTURNd056RXpNREZhTUVneEN6QUpCZ05WQkFZVEFrUkZNUXd3Q2dZRFZRUUtFd056ZG1FeEt6QXBCZ05WCiAgICAgICAgQkFNVEltbHVabkpoTG5OMGFHbHVaM010ZG5Od2FHVnlaUzVzWVdKMWJDNXpkbUV1WkdVd2dnRWlNQTBHQ1NxRwogICAgICAgIFNJYjNEUUVCQVFVQUE0SUJEd0F3Z2dFS0FvSUJBUUNvUnFYNEJUcnk5WHZKS1crNHZoOVlybWkrb0ZRbFRGYU0KICAgICAgICBQVE9odWl3bWo3b3lIZ0N4S3QzMFBLcFVxekJkRWJ3UC9PS2cyT1pJWUQyTnU5aTBuZDdkTmtJT0Z0dzNFTGs3CiAgICAgICAgRmltRSt1Rm8xSFA3Um5oMngzTGl6Tm51UXRrNW5UY21jckNZdmxsbGJTbmh5QkVFMDZobmQ1UzN0VnU2bnRYUgogICAgICAgIGN6c1IxeWk4dTErRnNlRWJIc0pFTjA2b2FrKzFNTzdRNzFJNEo4SitsTWlvcTRhR0hNelE5MTFGZHZXbTZnS0EKICAgICAgICBEbXhrT2Y5NEY1N2lDVEIzOUM3bXB4aFYzdHVmOXZWMTRSTUhnZFBtSWNiQWVGTENNU056dUtrckRyaC9uV1hmCiAgICAgICAgaU1saDVaWG5aZExrZzJMa0tOOE5qRjh0NmcxRmhNTlBwc1NjNXB5N2wySTRCd2ZLZGNydkFnTUJBQUdqWXpCaAogICAgICAgIE1BNEdBMVVkRHdFQi93UUVBd0lCQmpBUEJnTlZIUk1CQWY4RUJUQURBUUgvTUIwR0ExVWREZ1FXQkJRRUdneXMKICAgICAgICAzUTJOaFh0NWZGTHVMKzhORzFWUXB6QWZCZ05WSFNNRUdEQVdnQlFFR2d5czNRMk5oWHQ1ZkZMdUwrOE5HMVZRCiAgICAgICAgcHpBTkJna3Foa2lHOXcwQkFRc0ZBQU9DQVFFQWZBMmdsaGlpSDFKOE9EcVVaSTJUMDVOcW81Z2dydWNYeVBmagogICAgICAgIGdWNTZpeTdDNDNkemxYK3NNVnJpcVBaQkFVaVIyNDcrTExubU1zbDIvMllLT2NGdWVRMldMMUcxWmxZYnFuOGgKICAgICAgICBtcXpCT3ZXZGZJMWxPWm9ldzFqbHp1WUlRRXl0YllmLzk3bW5kUmdyb0M5VWFQU1R6cy9UQkxjd1lrS1lVSkdSCiAgICAgICAgMmhCWHRlS2dDNGZzTEpBdjdLOHd1bUpnTnVjMlJoZlB1R21pTlFUOERYLzduYlhHTkx3ekdWMmIvcmQxWFl4RgogICAgICAgIGRLdDNCSkQva1IxSklJdXMzNFJ6b2t6WW9NVG1QV2pya3dsckQ2d2xlWCs5MFN2cjdBelVCdWRBd3Evd1NTUS8KICAgICAgICB3WmV4c2FCTFNjTmpkY2ZDMmF2MHVZTVZ5REIyRms5c2ltVUlXY09zQkdLSjNDQXk2UT09CiAgICAgICAgLS0tLS1FTkQgQ0VSVElGSUNBVEUtLS0tLQogICAgY2xhaW1NYXBwaW5nczoKICAgICAgdXNlcm5hbWU6CiAgICAgICAgY2xhaW06IGVtYWlsCiAgICAgICAgcHJlZml4OiAneml0YWRlbDonCiAgICAgIGdyb3VwczoKICAgICAgICBleHByZXNzaW9uOiBkeW4oY2xhaW1zWz8idXJuOnppdGFkZWw6aWFtOm9yZzpwcm9qZWN0OnJvbGVzIl0ub3JWYWx1ZSh7fSkpLm1hcChyLCAieml0YWRlbDoiICsgcikK
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: NativeProxmoxVM
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: vm
+  labels:
+    crossplane.io/composite: rke2-authn
+  name: rke2-authn-vm
+  namespace: crossplane-system
+  ownerReferences:
+  - apiVersion: config.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: ClusterStack
+    name: rke2-authn
+    uid: a20fea07-11ad-5902-b6c1-5a50d5852a73
+spec:
+  ansible:
+    crossplaneProviderConfig: in-cluster
+    enabled: true
+    pipelineNamespace: tekton-ci
+    playbooks:
+    - sthings.baseos.setup
+    varsFile:
+    - manage_filesystem+-true
+    - update_packages+-true
+    - vm_hostname+-rke2-authn
+  cloudInit:
+    ipv4Address: dhcp
+  environmentConfig: labul
+  vm:
+    cpu: "4"
+    disk: "64"
+    memory: "8192"
+    name: rke2-authn

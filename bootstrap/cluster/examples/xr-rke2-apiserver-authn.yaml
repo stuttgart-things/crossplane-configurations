@@ -1,0 +1,32 @@
+# kube-apiserver OIDC on the ANSIBLE path (v0.21.0, stuttgart-things#5016 A3).
+#
+# The counterpart of xr-rancher-oidc.yaml for a stack the stack itself
+# installs (provisioner ansible). The order only switches it on; the file is
+# the cluster EnvironmentConfig's apiserverAuthenticationConfig (LabUL lab
+# file), handed to sthings.rke.rke2_cluster as rke2_authentication_config in
+# the distribution AnsibleRun's varsFile.
+#
+# Refused at render time: a distribution other than rke2, no file in the
+# environment, Jinja in it, an apiVersion the rke2 version does not serve, and
+# sthings-rke older than 26.1124.1555 (or not pinned) -- hence the pin below.
+#
+# Golden: xr-rke2-apiserver-authn--vm-ready (the VM has run its base OS, so
+# the distribution run is composed).
+apiVersion: config.stuttgart-things.com/v1alpha1
+kind: ClusterStack
+metadata:
+  name: rke2-authn
+  namespace: crossplane-system
+spec:
+  provider: proxmox
+  size: medium
+  distribution: rke2
+  # crossplane render applies no XRD defaults (CLAUDE.md gotcha 5).
+  environmentConfig: labul
+  ansible:
+    stages:
+      distribution:
+        extraCollections:
+          - https://github.com/stuttgart-things/ansible/releases/download/sthings-rke-26.1124.1555/sthings-rke-26.1124.1555.tar.gz
+    apiserverAuthentication:
+      enabled: true

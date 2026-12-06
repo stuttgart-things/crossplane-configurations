@@ -260,6 +260,21 @@ spec:
                         keeps the template's hostname and nothing reports a
                         problem. Set this to false on a fleet still pinned lower,
                         so the omission is explicit rather than mysterious.
+                    apiserverAuthentication:
+                      type: object
+                      description: >-
+                        kube-apiserver OIDC on the ansible path (xplane-cluster
+                        0.32.0, stuttgart-things#5016 A3): the rke2 distribution
+                        run writes the cluster EnvironmentConfig's
+                        apiserverAuthenticationConfig as
+                        rke2_authentication_config. rke2 only; needs sthings-rke
+                        >= 26.1124.1555 in extraCollections. Build time only (the
+                        distribution run is sealed). The rancher path uses
+                        rancher.apiserverAuthentication instead.
+                      properties:
+                        enabled:
+                          type: boolean
+                          default: false
                     stages:
                       type: object
                       description: >-

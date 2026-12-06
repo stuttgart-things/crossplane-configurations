@@ -310,6 +310,29 @@ Once `ClusterAccess` is Ready (a sticky gate, like every other) it composes **on
 
 `examples/xr-clusterscope-reader.yaml` is `xr-vsphere-rancher-ha.yaml` with the reader enabled; its `--all-joined` golden differs from that example's only by the Workspace, the seven Usages that order its teardown (VM and extra nodes, ClusterAccess, `kubeconfig-vault`, the stack itself) and the stage; `--reader-ready` observes the Workspace Ready.
 
+## kube-apiserver OIDC on the ansible path (v0.21.0)
+
+`ansible.apiserverAuthentication.enabled: true` (opt-in, xplane-cluster 0.32.0,
+[stuttgart-things#5016](https://github.com/stuttgart-things/stuttgart-things/issues/5016) A3)
+is the ansible-path counterpart of `rancher.apiserverAuthentication`. The
+distribution `AnsibleRun` gets the cluster EnvironmentConfig's
+`apiserverAuthenticationConfig` as `rke2_authentication_config` in its
+**`varsFile`**. `sthings.rke.rke2_cluster` checks the issuer from the node,
+writes `/etc/rancher/rke2/authn/authentication-config.yaml` and sets
+`kube-apiserver-arg: authentication-config=…`. Example:
+`examples/xr-rke2-apiserver-authn.yaml`, golden `--vm-ready`.
+
+The render fails on:
+- a distribution other than `rke2`;
+- no file in the environment;
+- Jinja in the file (#4878);
+- an apiVersion the effective `rke2_k8s_version` does not serve;
+- no `sthings-rke` >= 26.1124.1555 in the distribution stage's `extraCollections`.
+
+The setting is **build time only**, because the distribution run is sealed. The
+ansible path does not register the cluster in Argo CD, so the
+`security-platform/oidc-rbac` label comes with whatever registers it.
+
 ## Gates: sticky, and keyed on success
 
 Each stage opens when the previous one **succeeded** — not when it is Ready. An `AnsibleRun` whose PipelineRun failed still reports Ready once its Object is applied; unblocking on that would upload a kubeconfig from a cluster that was never installed.
