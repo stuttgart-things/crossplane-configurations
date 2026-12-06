@@ -85,8 +85,9 @@ entry in Vault. Set `releaseOnDelete: false` only to tear an app down on
 purpose. With it, deleting the XR runs `tofu destroy` and deletes every
 version of the entry.
 
-Changing `app.name`, `project` or `zitadel.orgName` on a live XR **replaces**
-the app, for the same reason.
+Changing `app.name`, `project` or the organization on a live XR **replaces**
+the app, for the same reason. Switching from `zitadel.orgName` to
+`zitadel.orgId` of the SAME org does not (v0.3.0): the app's `org_id` stays.
 
 ## Cluster preconditions
 
@@ -94,7 +95,7 @@ the app, for the same reason.
 |---|---|---|
 | provider-opentofu `ClusterProviderConfig` | `default` | `spec.providerConfigRef`. Its backend holds the state; see below |
 | Secret with the machine key, in the XR's namespace | `zitadel-terraform` / `terraform.tfvars` | tfvars line `jwt_profile_json = "<key JSON>"`, see `examples/credentials-secret.yaml` |
-| ZITADEL machine user | — | rights on the project's apps, read on orgs and projects (the module looks both up by name) |
+| ZITADEL machine user | — | rights on the project's apps and read on its projects. Without `zitadel.orgId` also read on orgs **at instance level**: the module then looks the org up by name, which an org-scoped user (ORG_OWNER_VIEWER) may not (PermissionDenied, AUTH-5mWD2; machinery-labul, 2026-12-06). With `zitadel.orgId` (v0.3.0) the org roles suffice |
 | provider-vault `ClusterProviderConfig` (with `spec.vault`) | none — `spec.vault.providerConfigRef` is required (v0.2.0) | may write `<mount>/data/<path>` and `<mount>/metadata/<path>` (and delete the metadata, for `releaseOnDelete: false`); the KV v2 mount must exist. See below |
 | ZITADEL's CA, trusted by the provider-opentofu pod | — | the zitadel provider talks TLS from inside that pod. A lab CA that the image does not carry fails the TLS handshake, so no Workspace gets Ready. See below |
 

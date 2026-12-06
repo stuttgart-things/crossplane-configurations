@@ -14,6 +14,8 @@ spec:
   zitadel:
     domain: zitadel.example.com
     orgName: ZITADEL
+    # Wins over orgName: no org lookup (v0.3.0).
+    orgId: "123456789012345678"
     credentialsSecretRef:
       name: zitadel-machine-key
       key: zitadel.tfvars
