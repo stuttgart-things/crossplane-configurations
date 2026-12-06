@@ -96,6 +96,12 @@ spec:
                     type = string
                   }
 
+                  # Set: no org lookup (orgId in the XR). Null: look up org_name.
+                  variable "org_id" {
+                    type    = string
+                    default = null
+                  }
+
                   variable "project_name" {
                     type = string
                   }
@@ -136,6 +142,7 @@ spec:
                     source = "git::https://github.com/stuttgart-things/zitadel-base-setup//modules/oidc-app?ref=v0.2.0"
 
                     org_name     = var.org_name
+                    org_id       = var.org_id
                     project_name = var.project_name
 
                     name                        = var.app.name
@@ -183,6 +190,9 @@ spec:
                 varmap:
                   zitadel_domain: {{ $z.domain | quote }}
                   org_name: {{ $z.orgName | default "ZITADEL" | quote }}
+                  {{- with $z.orgId }}
+                  org_id: {{ . | quote }}
+                  {{- end }}
                   project_name: {{ $spec.project | quote }}
                   vault_keys:
                     client_id: {{ $vault.clientIdKey | default "client_id" | quote }}

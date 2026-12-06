@@ -72,6 +72,12 @@ spec:
         type = string
       }
 
+      # Set: no org lookup (orgId in the XR). Null: look up org_name.
+      variable "org_id" {
+        type    = string
+        default = null
+      }
+
       variable "project_name" {
         type = string
       }
@@ -112,6 +118,7 @@ spec:
         source = "git::https://github.com/stuttgart-things/zitadel-base-setup//modules/oidc-app?ref=v0.2.0"
 
         org_name     = var.org_name
+        org_id       = var.org_id
         project_name = var.project_name
 
         name                        = var.app.name
@@ -182,6 +189,7 @@ spec:
         - https://kargo.cluster1.example.com/login
         response_types:
         - OIDC_RESPONSE_TYPE_CODE
+      org_id: "123456789012345678"
       org_name: ZITADEL
       project_name: argocd
       vault_keys:

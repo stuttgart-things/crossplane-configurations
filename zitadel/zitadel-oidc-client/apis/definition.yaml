@@ -67,7 +67,21 @@ spec:
                     orgName:
                       type: string
                       default: ZITADEL
-                      description: Organization that owns the project, looked up by exact name.
+                      description: >-
+                        Organization that owns the project, looked up by exact
+                        name. Ignored when orgId is set.
+                    orgId:
+                      type: string
+                      minLength: 1
+                      pattern: "^[0-9]+$"
+                      description: >-
+                        Organization that owns the project, by ID: no org
+                        lookup at all. The lookup by name lists orgs at
+                        instance level, which an org-scoped machine user
+                        (ORG_OWNER_VIEWER) may not do (PermissionDenied,
+                        AUTH-5mWD2). Set it for such a narrow key. Same org as
+                        before = same app: switching a live XR from orgName to
+                        orgId does not replace it.
                     credentialsSecretRef:
                       type: object
                       description: >-
