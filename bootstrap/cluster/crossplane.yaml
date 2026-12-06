@@ -6,7 +6,7 @@ metadata:
   annotations:
     # Local convention used by `task push` to bump and re-publish.
     # Not a Crossplane-standard field — the true package version is the OCI tag.
-    meta.crossplane.io/version: v0.19.0
+    meta.crossplane.io/version: v0.20.0
     meta.crossplane.io/maintainer: patrick.hermann@sva.de
     meta.crossplane.io/source: github.com/stuttgart-things/crossplane-configurations
     meta.crossplane.io/license: Apache-2.0
@@ -128,6 +128,11 @@ spec:
     # every XRD and can reconcile none of them — a hang, not an error.
     - configuration: ghcr.io/stuttgart-things/crossplane-configurations/management-plane
       version: ">=v0.2.0"
+    # spec.oidc.<app> composes a ZitadelOidcClient (stuttgart-things#5016 A4).
+    # v0.2.0: spec.vault.providerConfigRef is required there; v0.1.0 defaulted
+    # to the CPC `vault`, which cannot write KV on the LabUL management clusters.
+    - configuration: ghcr.io/stuttgart-things/crossplane-configurations/zitadel-oidc-client
+      version: ">=v0.2.0,<v1.0.0"
     # Composed (VaultSecretSet, with vaultRef) and fetched (AppSecretProfile)
     # for app secrets in rancher mode (#464).
     - configuration: ghcr.io/stuttgart-things/crossplane-configurations/vault-secrets

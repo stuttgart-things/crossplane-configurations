@@ -1,0 +1,65 @@
+---
+# A Rancher stack with its OWN Argo CD and a ZITADEL login for it
+# (stuttgart-things#5016 A4). Needs xplane-cluster 0.31.0.
+#
+# The profile `argocd` installs the cluster's Argo CD and, through its
+# AppSecretProfile, the entry cicd/argo-oidc-1-argocd. spec.oidc.argocd adds:
+#
+#   ZitadelOidcClient argo-oidc-1-oidc-argocd
+#     ZITADEL app      argocd-argo-oidc-1 in project `argocd`
+#     redirect         https://argocd.argo-oidc-1.sthings-vsphere.labul.sva.de/auth/callback
+#     Vault            cicd/argo-oidc-1-argocd-oidc  (client_id, client_secret)
+#                      through vault-cluster-secrets -- the name appset-argo-cd
+#                      derives from argocd-secret-key
+#   annotation         cicd-platform.stuttgart-things.com/argocd-oidc-issuer
+#                      (turns the login on)
+#
+# ZITADEL, the machine key Secret, the project, the tofu state and the DNS zone
+# come from the environment's `oidc` block
+# (examples/environment-config-vault-labul.yaml), never from the order.
+apiVersion: config.stuttgart-things.com/v1alpha1
+kind: ClusterStack
+metadata:
+  name: argo-oidc-1
+  namespace: default
+spec:
+  provider: proxmox
+  distribution: rancher-rke2
+  size: medium
+  environmentConfig: labul
+  kubeconfig:
+    vaultSecretName: vault-infra-kubeconfig-writer  # pragma: allowlist secret
+    lifecycle:
+      vaultAddr: https://vault.infra.sthings-vsphere.labul.sva.de
+  ansible:
+    stages:
+      join:
+        pipelineNamespace: tekton-ci
+        extraCollections:
+          - https://github.com/stuttgart-things/ansible/releases/download/sthings-rke-26.915.1292/sthings-rke-26.915.1292.tar.gz
+  profiles:
+    - network
+    - security
+    - argocd
+  oidc:
+    argocd:
+      enabled: true
+  rancher:
+    environmentConfig: rancher-join-test
+    kubernetesVersion: v1.36.4+rke2r1
+    argocd:
+      register: true
+      reservation:
+        enabled: true
+        networkKey: '10.31.102'
+      labels:
+        env: LabUL
+  platformEnabled: true
+  platform:
+    fluxInit:
+      enabled: false
+    vaultIssuer:
+      enabled: true
+      vaultAddr: https://vault.infra.sthings-vsphere.labul.sva.de
+      pkiRole: sthings-vsphere
+      caSourceSecret: vault-pki-source-ca  # pragma: allowlist secret

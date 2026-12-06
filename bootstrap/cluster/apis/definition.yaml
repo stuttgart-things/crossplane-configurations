@@ -450,6 +450,37 @@ spec:
                           type: string
                           default: in-cluster
                           description: OpenTofu ClusterProviderConfig for the Workspace.
+                oidc:
+                  type: object
+                  description: >-
+                    Logins in ZITADEL for the apps this stack installs
+                    (stuttgart-things#5016 A4). Opt-in per app, default off.
+                    Rancher mode only. Everything lab-specific -- ZITADEL, its
+                    machine key, the project, the tofu state, the DNS zone of
+                    the redirect URIs -- comes from the EnvironmentConfig's
+                    `oidc` block, never from the order. Needs xplane-cluster
+                    0.31.0.
+                  properties:
+                    argocd:
+                      type: object
+                      description: >-
+                        Enabled, this composes a ZitadelOidcClient
+                        `{name}-oidc-argocd` (zitadel-oidc-client): ZITADEL app
+                        argocd-{clusterName}, redirect
+                        https://argocd.{clusterName}.{oidc.clusterDomain}/auth/callback,
+                        client ID and secret in <argocd-entry>-oidc on the
+                        profile argocd's mount, and the annotation
+                        cicd-platform.stuttgart-things.com/argocd-oidc-issuer
+                        that turns the login on. Needs the profile argocd. The
+                        client belongs to the stack: deleting the stack or
+                        switching this off removes the ZITADEL app and the Vault
+                        entry. A cluster whose client was ordered by hand
+                        (apps-dev) must not switch this on -- it would get a
+                        second app.
+                      properties:
+                        enabled:
+                          type: boolean
+                          default: false
                 clusterscope:
                   type: object
                   description: >-

@@ -163,6 +163,24 @@ data:
 
 See [`examples/xr-rancher.yaml`](examples/xr-rancher.yaml) for the complete order.
 
+### ZITADEL login for the cluster's own Argo CD (v0.20.0)
+
+stuttgart-things#5016 A4, xplane-cluster 0.31.0. With the profile `argocd`, `spec.oidc.argocd.enabled: true` composes a [`ZitadelOidcClient`](../../zitadel/zitadel-oidc-client/) `<name>-oidc-argocd` and derives the annotation `cicd-platform.stuttgart-things.com/argocd-oidc-issuer` that turns the login on:
+
+| | from |
+|---|---|
+| ZITADEL app `argocd-<cluster>`, project `oidc.projects.argocd` | EnvironmentConfig |
+| redirect `https://argocd.<cluster>.<oidc.clusterDomain>/auth/callback` | EnvironmentConfig |
+| ZITADEL domain, machine-key Secret `oidc.zitadel.credentialsSecretName` (stack's namespace), tofu state `oidc.stateProviderConfigName` | EnvironmentConfig |
+| Vault `<cicd>/<cluster>-argocd-oidc` through `vault.writer.providerConfigName` | AppSecretProfile `argocd` — what appset-argo-cd reads as `<argocd-secret-key>-oidc` |
+
+- **Opt-in.** A cluster whose client was ordered by hand (apps-dev, on machinery-dev) must leave it off, or ZITADEL gets a second app.
+- **Owned by the stack** (`releaseOnDelete: false`): deleting the stack or switching it off removes the ZITADEL app and the Vault entry; `platformEnabled: false` keeps them.
+- **Render errors:** a non-rancher distribution, no profile `argocd`, a missing `oidc` key.
+- **Cluster preconditions:** the zitadel-oidc-client Configuration (`dependsOn`, >= v0.2.0), the machine-key Secret in the stack's namespace, the state and writer CPCs, the lab CA in provider-opentofu (see its README), and the ZITADEL project.
+
+See [`examples/xr-rancher-argocd-oidc.yaml`](examples/xr-rancher-argocd-oidc.yaml).
+
 ### App secrets from AppSecretProfiles (v0.11.0)
 
 [#464](https://github.com/stuttgart-things/crossplane-configurations/issues/464), step 5. An app profile (`homerun2`, `tabletennis`) selects the ApplicationSet **and** its secrets: the catalog names the [`AppSecretProfile`](../../vault/app-secret-profile/)s its workloads read, and the stack fetches exactly those (function-kcl `ExtraResources`, by name).

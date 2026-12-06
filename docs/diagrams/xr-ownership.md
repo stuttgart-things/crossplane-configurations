@@ -56,6 +56,9 @@ graph LR
     n_vault_k8s_auth["vault-k8s-auth<br/><i>VaultK8sAuth</i>"]
     n_vault_secrets["vault-secrets<br/><i>VaultSecretSet</i>"]
   end
+  subgraph zitadel
+    n_zitadel_oidc_client["zitadel-oidc-client<br/><i>ZitadelOidcClient</i>"]
+  end
   n_cluster --> n_ansible_run
   n_cluster --> n_app_secret_profile
   n_cluster --> n_management_plane
@@ -65,6 +68,7 @@ graph LR
   n_cluster --> n_remote_cluster
   n_cluster --> n_vault_secrets
   n_cluster --> n_vspherevm
+  n_cluster --> n_zitadel_oidc_client
   n_harvester_vm --> n_ansible_run
   n_harvester_vm --> n_cloud_config
   n_harvester_vm --> n_volume_claim
@@ -90,7 +94,7 @@ graph LR
   n_vspherevm --> n_ansible_run
 ```
 
-Not in the graph (12): `argocd-cluster`, `capability`, `cilium`, `cluster-backup`, `github-arc-controller`, `github-runner-set`, `minio`, `namespace`, `scheduled-run`, `tofu-run`, `vault-config`, `zitadel-oidc-client` — neither depends on a Configuration of this repo nor is depended on by one.
+Not in the graph (11): `argocd-cluster`, `capability`, `cilium`, `cluster-backup`, `github-arc-controller`, `github-runner-set`, `minio`, `namespace`, `scheduled-run`, `tofu-run`, `vault-config` — neither depends on a Configuration of this repo nor is depended on by one.
 
 Entry points (nothing in this repo depends on them): `cluster`, `packer-release`, `virtual-machine`, `vm-batch`.
 
@@ -101,7 +105,7 @@ Entry points (nothing in this repo depends on them): `cluster`, `packer-release`
 | bootstrap | [argocd-cluster](../../bootstrap/argocd-cluster/) | `ArgocdCluster` | `config.stuttgart-things.com` | Namespaced | v0.2.1 | — |
 | bootstrap | [capability](../../bootstrap/capability/) | `Capability` | `config.stuttgart-things.com` | Namespaced | v0.7.2 | — |
 | bootstrap | [cilium](../../bootstrap/cilium/) | `Cilium` | `config.stuttgart-things.com` | Namespaced | v0.1.0 | — |
-| bootstrap | [cluster](../../bootstrap/cluster/) | `ClusterStack` | `config.stuttgart-things.com` | Namespaced | v0.19.0 | `ansible-run`, `app-secret-profile`, `management-plane`, `platform`, `proxmoxvm`, `rancher-cluster`, `remote-cluster`, `vault-secrets`, `vspherevm` |
+| bootstrap | [cluster](../../bootstrap/cluster/) | `ClusterStack` | `config.stuttgart-things.com` | Namespaced | v0.20.0 | `ansible-run`, `app-secret-profile`, `management-plane`, `platform`, `proxmoxvm`, `rancher-cluster`, `remote-cluster`, `vault-secrets`, `vspherevm`, `zitadel-oidc-client` |
 | bootstrap | [cni](../../bootstrap/cni/) | `Cni` | `config.stuttgart-things.com` | Namespaced | v0.1.5 | — |
 | bootstrap | [flux-apps](../../bootstrap/flux-apps/) | `FluxApps` | `config.stuttgart-things.com` | Namespaced | v0.1.4 | — |
 | bootstrap | [flux-init](../../bootstrap/flux-init/) | `FluxInit` | `config.stuttgart-things.com` | Namespaced | v0.3.0 | — |
@@ -149,7 +153,7 @@ diagrams can see.
 | `argocd-cluster` | kcl → kcl → auto-ready | inline |
 | `capability` | kcl → auto-ready | `oci://ghcr.io/stuttgart-things/xplane-capability?tag=0.8.2` |
 | `cilium` | kcl → kcl → auto-ready | inline |
-| `cluster` | environment-configs → kcl → auto-ready | `oci://ghcr.io/stuttgart-things/xplane-cluster?tag=0.30.0` |
+| `cluster` | environment-configs → kcl → auto-ready | `oci://ghcr.io/stuttgart-things/xplane-cluster?tag=0.31.0` |
 | `cni` | kcl → auto-ready | `oci://ghcr.io/stuttgart-things/xplane-cni?tag=0.3.2` |
 | `flux-apps` | environment-configs → kcl → auto-ready | `oci://ghcr.io/stuttgart-things/xplane-flux-apps?tag=0.3.0` |
 | `flux-init` | environment-configs → kcl → auto-ready | `oci://ghcr.io/stuttgart-things/xplane-flux-init?tag=0.3.0` |
