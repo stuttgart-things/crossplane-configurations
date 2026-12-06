@@ -1,0 +1,26 @@
+# The VM of xr-rke2-apiserver-authn has booted and run its base-OS play, so the
+# stack composes the distribution AnsibleRun -- the run that carries the
+# varsFile with rke2_authentication_config.
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: NativeProxmoxVM
+metadata:
+  name: rke2-authn-vm
+  namespace: crossplane-system
+  annotations:
+    crossplane.io/composition-resource-name: vm
+status:
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+    lastTransitionTime: '2026-12-06T08:00:00Z'
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+    lastTransitionTime: '2026-12-06T08:00:00Z'
+  share:
+    ip:
+    - 10.31.102.150
+    ansibleReady: true
+    ansibleSucceeded: 'True'
+    ansibleCompletionTime: '2026-12-06T08:00:00Z'
