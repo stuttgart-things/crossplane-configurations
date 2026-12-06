@@ -34,12 +34,17 @@ data:
       # The kargo profile's entry (stuttgart-things/stuttgart-things#3232).
       kargo:
         - read-kargo-clusters
+      # The argocd profile's own entry and the shared argocd-git token
+      # (AppSecretProfile argocd). One path segment on cicd/data/+.
+      cicd:
+        - read-cicd-clusters
     # --- app secrets (AppSecretProfiles, #464) -------------------------------
     # Logical mount of a profile -> the real KV mount in this Vault.
     mounts:
       homerun2: homerun2
       schmetterpause: schmetterpause
       kargo: kargo
+      cicd: cicd
     # Shared, externally seeded values: name used by profiles -> `_` entry.
     # Consumers read these directly; nothing copies them into a cluster entry.
     shared:
@@ -77,3 +82,18 @@ data:
     # schmetterpause,kargo}-clusters).
     writer:
       providerConfigName: vault-cluster-secrets
+  # --- ZITADEL logins (spec.oidc, stuttgart-things#5016 A4) -----------------
+  # A ClusterStack with spec.oidc.argocd.enabled composes a ZitadelOidcClient
+  # from these. The machine key Secret lives in the stack's namespace; the
+  # project (with its roles and grants) exists in ZITADEL already.
+  oidc:
+    zitadel:
+      domain: zitadel.infra.sthings-vsphere.labul.sva.de
+      credentialsSecretName: zitadel-terraform  # pragma: allowlist secret
+    # opentofu ClusterProviderConfig: LabUL MinIO bucket tofu-state.
+    stateProviderConfigName: s3
+    # Redirects go to https://<app>.<cluster>.<clusterDomain> -- the zone
+    # clusterbook's wildcard record lives in.
+    clusterDomain: sthings-vsphere.labul.sva.de
+    projects:
+      argocd: argocd

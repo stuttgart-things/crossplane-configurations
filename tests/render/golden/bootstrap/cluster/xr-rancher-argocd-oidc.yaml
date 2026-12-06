@@ -1,0 +1,310 @@
+---
+apiVersion: config.stuttgart-things.com/v1alpha1
+kind: ClusterStack
+metadata:
+  name: argo-oidc-1
+  namespace: default
+spec:
+  crossplane:
+    resourceRefs:
+    - apiVersion: opentofu.m.upbound.io/v1beta1
+      kind: Workspace
+      name: argo-oidc-1-kubeconfig-vault
+    - apiVersion: resources.stuttgart-things.com/v1alpha1
+      kind: RancherCluster
+      name: argo-oidc-1-rancher
+    - apiVersion: vault.stuttgart-things.com/v1alpha1
+      kind: VaultSecretSet
+      name: argo-oidc-1-secrets-argocd
+    - apiVersion: zitadel.stuttgart-things.com/v1alpha1
+      kind: ZitadelOidcClient
+      name: argo-oidc-1-oidc-argocd
+status:
+  conditions:
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: WatchCircuitClosed
+    status: "True"
+    type: Responsive
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: ReconcileSuccess
+    status: "True"
+    type: Synced
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    message: 'Unready resources: app-secrets-argocd, kubeconfig-vault, oidc-argocd,
+      and 1 more'
+    reason: Creating
+    status: "False"
+    type: Ready
+  ready: false
+  share:
+    clusterName: argo-oidc-1
+    cniOwnership: platform
+  stage: rancher
+  stages:
+    access:
+      emitted: false
+      ready: false
+    appSecrets:
+      profiles:
+      - argocd
+      ready: false
+      resolved: true
+      sets:
+      - argo-oidc-1-secrets-argocd
+    baseos:
+      succeeded: false
+    distribution:
+      emitted: false
+      succeeded: false
+    join:
+      emitted: false
+      succeeded: false
+    kubeconfig:
+      emitted: false
+      succeeded: false
+    kubeconfigVault:
+      emitted: true
+      ready: false
+    managementPlane:
+      emitted: false
+      ready: false
+    oidc:
+      argocd:
+        emitted: true
+        ready: false
+    platform:
+      emitted: false
+      ready: false
+    rancher:
+      emitted: true
+      nodeCommandSecret: ""
+    vm:
+      ip: ""
+      ready: false
+---
+apiVersion: vault.stuttgart-things.com/v1alpha1
+kind: VaultSecretSet
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: app-secrets-argocd
+  labels:
+    crossplane.io/composite: argo-oidc-1
+  name: argo-oidc-1-secrets-argocd
+  namespace: default
+  ownerReferences:
+  - apiVersion: config.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: ClusterStack
+    name: argo-oidc-1
+    uid: 7484fb87-c723-5d15-af05-b2a88c9ff072
+spec:
+  mount:
+    create: false
+    path: cicd
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: vault-cluster-secrets
+  secrets:
+  - data:
+    - generate:
+        charset: alphanumeric
+        length: 32
+      key: serverSecretKey
+    deleteAllVersions: true
+    path: argo-oidc-1-argocd
+---
+apiVersion: opentofu.m.upbound.io/v1beta1
+kind: Workspace
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: kubeconfig-vault
+  labels:
+    crossplane.io/composite: argo-oidc-1
+  name: argo-oidc-1-kubeconfig-vault
+  namespace: default
+  ownerReferences:
+  - apiVersion: config.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: ClusterStack
+    name: argo-oidc-1
+    uid: 7484fb87-c723-5d15-af05-b2a88c9ff072
+spec:
+  forProvider:
+    module: |
+      terraform {
+        required_providers {
+          vault = {
+            source  = "hashicorp/vault"
+            version = "~> 3.25"
+          }
+        }
+      }
+
+      variable "vault_addr" {
+        type = string
+      }
+
+      variable "metadata_path" {
+        type = string
+      }
+
+      variable "cluster_name" {
+        type = string
+      }
+
+      variable "vault_role_id" {
+        type = string
+      }
+
+      variable "vault_secret_id" {
+        type      = string
+        sensitive = true
+      }
+
+      provider "vault" {
+        address          = var.vault_addr
+        skip_tls_verify  = true
+        skip_child_token = true
+
+        auth_login {
+          path = "auth/approle/login"
+          parameters = {
+            role_id   = var.vault_role_id
+            secret_id = var.vault_secret_id
+          }
+        }
+      }
+
+      # Owns the ENTRY, never its content: the join play writes the kubeconfig into
+      # <mount>/data/<cluster> and keeps writing new versions. Writing custom_metadata
+      # is what marks the entry as Crossplane-owned; destroying this resource DELETEs
+      # the metadata path, and with it every version.
+      #
+      # disable_read: a GET on the metadata path returns a different shape than the
+      # POST takes, so reading it back would diff forever.
+      resource "vault_generic_endpoint" "kubeconfig_metadata" {
+        path                 = var.metadata_path
+        disable_read         = true
+        ignore_absent_fields = true
+
+        data_json = jsonencode({
+          custom_metadata = {
+            "managed-by" = "crossplane"
+            "cluster"    = var.cluster_name
+          }
+        })
+      }
+    source: Inline
+    varFiles:
+    - format: HCL
+      secretKeyRef:
+        key: terraform.tfvars
+        name: vault-kubeconfig-writer
+      source: SecretKey
+    vars:
+    - key: vault_addr
+      value: https://vault.infra.sthings-vsphere.labul.sva.de
+    - key: metadata_path
+      value: kubeconfigs/metadata/argo-oidc-1
+    - key: cluster_name
+      value: argo-oidc-1
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: in-cluster
+---
+apiVersion: zitadel.stuttgart-things.com/v1alpha1
+kind: ZitadelOidcClient
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: oidc-argocd
+  labels:
+    crossplane.io/composite: argo-oidc-1
+  name: argo-oidc-1-oidc-argocd
+  namespace: default
+  ownerReferences:
+  - apiVersion: config.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: ClusterStack
+    name: argo-oidc-1
+    uid: 7484fb87-c723-5d15-af05-b2a88c9ff072
+spec:
+  app:
+    name: argocd-argo-oidc-1
+    postLogoutRedirectUris:
+    - https://argocd.argo-oidc-1.sthings-vsphere.labul.sva.de/
+    redirectUris:
+    - https://argocd.argo-oidc-1.sthings-vsphere.labul.sva.de/auth/callback
+  project: argocd
+  providerConfigRef:
+    name: s3
+  releaseOnDelete: false
+  vault:
+    mount: cicd
+    path: argo-oidc-1-argocd-oidc
+    providerConfigRef:
+      name: vault-cluster-secrets
+  zitadel:
+    credentialsSecretRef:
+      key: terraform.tfvars
+      name: zitadel-terraform
+    domain: zitadel.infra.sthings-vsphere.labul.sva.de
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: RancherCluster
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: rancher
+  labels:
+    crossplane.io/composite: argo-oidc-1
+  name: argo-oidc-1-rancher
+  namespace: default
+  ownerReferences:
+  - apiVersion: config.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: ClusterStack
+    name: argo-oidc-1
+    uid: 7484fb87-c723-5d15-af05-b2a88c9ff072
+spec:
+  argocd:
+    annotations:
+      cicd-platform.stuttgart-things.com/argocd-oidc-issuer: https://zitadel.infra.sthings-vsphere.labul.sva.de
+      cicd-platform.stuttgart-things.com/argocd-secret-key: argo-oidc-1-argocd
+      cicd-platform.stuttgart-things.com/argocd-secret-store: vault-cicd
+      cicd-platform.stuttgart-things.com/secret-store: vault-cicd
+      cicd-platform.stuttgart-things.com/shared-argocd-git-secret-key: _argocd-git
+      cicd-platform.stuttgart-things.com/shared-argocd-git-secret-store: vault-cicd
+      clusterbook.stuttgart-things.com/vault-server: https://vault.infra.sthings-vsphere.labul.sva.de
+      clusterbook.stuttgart-things.com/wildcard-issuer-name: vault-pki-k8s
+      external-secrets.stuttgart-things.com/kv-mounts: cicd
+    labels:
+      auto-project: "true"
+      cicd-platform: "true"
+      cicd-platform.stuttgart-things.com/secrets-config: "true"
+      cicd-platform/argocd: "true"
+      env: LabUL
+      network-platform: "true"
+      network-platform/cert-manager-vault-pki: "false"
+      network-platform/cilium-gateway-secondary: "false"
+      security-platform: "true"
+      security-platform/external-secrets-stores: "true"
+    register: true
+    reservation:
+      enabled: true
+      networkKey: 10.31.102
+  environmentConfig: rancher-join-test
+  kubernetesVersion: v1.36.4+rke2r1
+  machineGlobalConfig:
+    cni: none
+    disable:
+    - rke2-traefik-crd
+    - rke2-gateway-api-crd
+    disable-kube-proxy: true
+    ingress-controller: none
+  name: argo-oidc-1
+  nodeRegistration:
+    publish: true
+    secretNamespace: tekton-ci
