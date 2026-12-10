@@ -205,6 +205,7 @@ status:
     users:
       - name: schmetterpause-cnpg-backup
         connectionSecret: schmetterpause/schmetterpause-cnpg-backup
+        vault: minio-buckets/groups/schmetterpause/schmetterpause-cnpg  # with access[].vault
 ```
 
 ## Cluster preconditions
@@ -217,6 +218,10 @@ status:
   `examples/provider-config.yaml`.
 - **Only for `objectLock` or `versioning`:** provider-opentofu and an OpenTofu
   `ClusterProviderConfig` (default name `s3`) for the Workspace's state.
+- **Only for `access[].vault`:** the `vault-secrets` Configuration
+  (`VaultSecretSet`, >= v0.4.0) and a provider-vault config that may write
+  the entry. This is not a `dependsOn`: a cluster without Vault keeps
+  installing this package.
 
 ### The credential is a dedicated user, not root
 
@@ -241,8 +246,39 @@ Secret. The MinIO root account stays out of the automation.
 
 ## Putting the keys into Vault
 
-This Configuration writes the user keys to a Kubernetes Secret. To serve them
-from Vault like every other app credential, copy that Secret into a Vault entry
-with a `VaultSecretSet` (`vault/vault-secrets`), whose `data[].secretKeyRef`
-reads exactly such a Secret. The bucket XR stays the owner of the credential;
-Vault becomes the distribution path.
+This Configuration writes the user keys to a Kubernetes Secret. Since v0.3.0 an
+access entry can put the same keys into a Vault KV entry as well (#596):
+
+```yaml
+access:
+  - name: writer
+    connectionSecret: {name: dev-demo, namespace: default}
+    vault:
+      mount: minio-buckets            # kv-v2, must exist
+      path: users/mcfly/dev-demo
+      # providerConfigRef defaults to ClusterProviderConfig vault-cluster-secrets
+```
+
+The Composition then composes a `VaultSecretSet` (`vault/vault-secrets`) named
+`<bucket>-<entry>` **in the connection Secret's namespace**, because its
+`secretKeyRef` reads its own namespace only. The entry holds
+`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `BUCKET`, `AWS_REGION` and
+`AWS_ENDPOINT_URL` (the provider-minio ProviderConfig's `minioURL`, read as an
+extra resource), which are the names AWS SDKs, the aws CLI and rclone read.
+MinIO stays the source of the credential and Vault becomes the place to read
+it from:
+
+- **Keys follow the user.** The VaultSecretSet re-reads the Secret on every
+  reconcile, so the keys of a recreated user land in Vault without a copy by
+  hand.
+- **Write waits for the Secret.** Until the user's Secret exists, the
+  VaultSecretSet holds the write back (`SourceSecretMissing`) instead of
+  writing a half entry.
+- **Delete removes the entry.** Deleting the XR removes the entry with all
+  versions (`keepOnDelete: false`, `deleteAllVersions: true`).
+- **`status.share.users[].vault`** names `<mount>/<path>`.
+- **The XRD refuses `vault` on an entry with `user: false`** (no user, no
+  keys) and a path with `..` or `//`.
+
+Who may read the entry is Vault policy, not this Configuration. The writer
+config (`vault-cluster-secrets` by default) needs write on `<mount>/<path>`.

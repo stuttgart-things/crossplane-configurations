@@ -228,6 +228,61 @@ spec:
                             maxLength: 253
                         default:
                           namespace: crossplane-system
+                      vault:
+                        type: object
+                        description: >-
+                          Also put this entry's keys into a Vault KV entry: a
+                          VaultSecretSet (vault/vault-secrets) composed next to
+                          the user, in the connection Secret's namespace, reads
+                          that Secret (secretKeyRef works within one namespace
+                          only) and writes `AWS_ACCESS_KEY_ID`,
+                          `AWS_SECRET_ACCESS_KEY`, `BUCKET`, `AWS_REGION` and,
+                          once the provider-minio ProviderConfig is read,
+                          `AWS_ENDPOINT_URL`. It re-reads the Secret on every
+                          reconcile, so a recreated user's keys follow, and a
+                          deleted XR removes the entry (all versions). Needs a
+                          user: without one there are no keys.
+                        properties:
+                          providerConfigRef:
+                            type: object
+                            description: >-
+                              provider-vault config the VaultSecretSet writes
+                              with; it needs write on `mount`/`path`.
+                            properties:
+                              name:
+                                type: string
+                                default: vault-cluster-secrets
+                              kind:
+                                type: string
+                                default: ClusterProviderConfig
+                                enum:
+                                  - ClusterProviderConfig
+                                  - ProviderConfig
+                            default:
+                              name: vault-cluster-secrets
+                              kind: ClusterProviderConfig
+                          mount:
+                            type: string
+                            description: >-
+                              KV v2 mount, which must exist (never created
+                              from here).
+                            minLength: 1
+                            maxLength: 128
+                            pattern: '^[a-zA-Z0-9][a-zA-Z0-9_./-]*[a-zA-Z0-9]$'
+                          path:
+                            type: string
+                            description: >-
+                              Entry path inside the mount, e.g.
+                              `users/<owner>/<bucket>`.
+                            minLength: 1
+                            maxLength: 255
+                            pattern: '^[a-zA-Z0-9][a-zA-Z0-9_./-]*[a-zA-Z0-9]$'
+                        required:
+                          - mount
+                          - path
+                        x-kubernetes-validations:
+                          - rule: '!self.path.contains("..") && !self.path.contains("//")'
+                            message: 'vault.path must not contain ".." or "//"'
                     required:
                       - name
                     x-kubernetes-validations:
@@ -235,6 +290,8 @@ spec:
                         message: 'scope: custom needs rawPolicy'
                       - rule: 'self.scope == "custom" || !has(self.rawPolicy)'
                         message: 'rawPolicy belongs to scope: custom'
+                      - rule: '!has(self.vault) || !has(self.user) || self.user'
+                        message: 'vault needs a user: without one there are no keys to put into Vault'
               x-kubernetes-validations:
                 - rule: '!has(self.access) || self.access.all(a, self.access.exists_one(b, b.name == a.name))'
                   message: access entries need distinct names
@@ -300,3 +357,9 @@ spec:
                             type: string
                             description: '<namespace>/<name>'
                             maxLength: 507
+                          vault:
+                            type: string
+                            description: >-
+                              '<mount>/<path>' of the Vault entry holding the
+                              same keys, when the entry asks for one.
+                            maxLength: 384

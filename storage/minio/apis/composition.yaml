@@ -46,7 +46,11 @@ spec:
             {{- $verOn := true }}{{ if hasKey $ver "enabled" }}{{ $verOn = $ver.enabled }}{{ end }}
             {{- $verWs := and $verSet (not $lockOn) }}
             {{- $verPc := $ver.providerConfigRef | default dict }}
-            {{- $needPc := or $lockOn $verWs }}
+            {{- /* An entry with `vault` puts the instance endpoint into its Vault
+                   entry (AWS_ENDPOINT_URL), read off the same ProviderConfig. */}}
+            {{- $anyVault := false }}
+            {{- range $a := $access }}{{ if $a.vault }}{{ $anyVault = true }}{{ end }}{{ end }}
+            {{- $needPc := or $lockOn $verWs $anyVault }}
 
             {{- /* Both Workspaces need the instance's endpoint and the credentials
                    Secret, read off the provider-minio ProviderConfig (requested as
@@ -382,6 +386,56 @@ spec:
                 userName: {{ $entry | quote }}
                 policies:
                   - {{ $entry | quote }}
+            {{- /* access[].vault: the same keys into a Vault KV entry, through a
+                   VaultSecretSet (vault/vault-secrets) in the connection Secret's
+                   namespace -- its secretKeyRef reads its own namespace only. It
+                   holds the write back while the Secret is missing
+                   (SourceSecretMissing), re-reads it on every reconcile (a
+                   recreated user's keys follow) and, with keepOnDelete false,
+                   removes the entry with this XR. MinIO stays the source of the
+                   credential; Vault is where people and ESO read it. */}}
+            {{- with $a.vault }}
+            {{- $csName := (($a.connectionSecret | default dict).name) | default $entry }}
+            {{- $csNs := (($a.connectionSecret | default dict).namespace) | default "crossplane-system" }}
+            {{- $vpc := .providerConfigRef | default dict }}
+            ---
+            apiVersion: vault.stuttgart-things.com/v1alpha1
+            kind: VaultSecretSet
+            metadata:
+              name: {{ $entry | quote }}
+              namespace: {{ $csNs | quote }}
+              annotations:
+                {{ setResourceNameAnnotation (printf "vault-%s" $a.name) }}
+            spec:
+              providerConfigRef:
+                name: {{ $vpc.name | default "vault-cluster-secrets" | quote }}
+                kind: {{ $vpc.kind | default "ClusterProviderConfig" | quote }}
+              mount:
+                path: {{ .mount | quote }}
+                type: kv-v2
+                create: false
+              keepOnDelete: false
+              secrets:
+                - path: {{ .path | quote }}
+                  deleteAllVersions: true
+                  data:
+                    - key: AWS_ACCESS_KEY_ID
+                      secretKeyRef:
+                        name: {{ $csName | quote }}
+                        key: AWS_ACCESS_KEY_ID
+                    - key: AWS_SECRET_ACCESS_KEY
+                      secretKeyRef:
+                        name: {{ $csName | quote }}
+                        key: AWS_SECRET_ACCESS_KEY
+                    - key: BUCKET
+                      value: {{ $bucket | quote }}
+                    - key: AWS_REGION
+                      value: {{ $region | quote }}
+                    {{- with $url }}
+                    - key: AWS_ENDPOINT_URL
+                      value: {{ . | quote }}
+                    {{- end }}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- end }}
@@ -401,7 +455,9 @@ spec:
             {{- $policies = append $policies (printf "%s-%s" $bucket $a.name) }}
             {{- $wantUser := true }}{{ if hasKey $a "user" }}{{ $wantUser = $a.user }}{{ end }}
             {{- if $wantUser }}
-            {{- $users = append $users (dict "name" (printf "%s-%s" $bucket $a.name) "connectionSecret" (printf "%s/%s" ((($a.connectionSecret | default dict).namespace) | default "crossplane-system") ((($a.connectionSecret | default dict).name) | default (printf "%s-%s" $bucket $a.name)))) }}
+            {{- $u := dict "name" (printf "%s-%s" $bucket $a.name) "connectionSecret" (printf "%s/%s" ((($a.connectionSecret | default dict).namespace) | default "crossplane-system") ((($a.connectionSecret | default dict).name) | default (printf "%s-%s" $bucket $a.name))) }}
+            {{- with $a.vault }}{{ $_ := set $u "vault" (printf "%s/%s" .mount .path) }}{{ end }}
+            {{- $users = append $users $u }}
             {{- end }}
             {{- end }}
             ---
