@@ -5,7 +5,7 @@ metadata:
   annotations:
     # Local convention used by `task push` to bump and re-publish.
     # Not a Crossplane-standard field — the true package version is the OCI tag.
-    meta.crossplane.io/version: v0.2.1
+    meta.crossplane.io/version: v0.3.0
     meta.crossplane.io/maintainer: patrick.hermann@sva.de
     meta.crossplane.io/source: github.com/stuttgart-things/crossplane-configurations
     meta.crossplane.io/license: Apache-2.0
@@ -49,12 +49,19 @@ metadata:
       (`minio_s3_bucket_versioning`) once the bucket is Ready; works on an
       existing bucket. Left out = not managed.
 
+      `access[].vault` (v0.3.0) also writes the entry's keys, bucket, region
+      and endpoint into a Vault KV entry through a VaultSecretSet composed in
+      the connection Secret's namespace; it follows the Secret and goes with
+      the XR.
+
       ## Cluster preconditions
 
       - a cluster-scoped `minio.crossplane.io/v1` ProviderConfig whose Secret
         holds the MinIO admin keys (in the fleet: from Vault via ESO)
       - only for objectLock or versioning: an OpenTofu ClusterProviderConfig
         (default `s3`)
+      - only for access[].vault: the vault-secrets Configuration and a
+        provider-vault config that may write the entry
 spec:
   crossplane:
     version: ">=v2.1.3"

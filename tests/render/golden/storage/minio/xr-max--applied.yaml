@@ -28,6 +28,10 @@ spec:
       kind: Workspace
       name: minio-bucket-versioning-schmetterpause-cnpg
       namespace: crossplane-system
+    - apiVersion: vault.stuttgart-things.com/v1alpha1
+      kind: VaultSecretSet
+      name: schmetterpause-cnpg-backup
+      namespace: schmetterpause
 status:
   conditions:
   - lastTransitionTime: "2024-01-01T00:00:00Z"
@@ -39,7 +43,7 @@ status:
     status: "True"
     type: Synced
   - lastTransitionTime: "2024-01-01T00:00:00Z"
-    message: 'Unready resources: policy-auditor, policy-backup, policy-oidc, and 2
+    message: 'Unready resources: policy-auditor, policy-backup, policy-oidc, and 3
       more'
     reason: Creating
     status: "False"
@@ -54,6 +58,7 @@ status:
     users:
     - connectionSecret: schmetterpause/schmetterpause-cnpg-backup
       name: schmetterpause-cnpg-backup
+      vault: minio-buckets/groups/schmetterpause/schmetterpause-cnpg
     - connectionSecret: crossplane-system/schmetterpause-cnpg-auditor
       name: schmetterpause-cnpg-auditor
     versioning: Enabled
@@ -210,6 +215,50 @@ spec:
   writeConnectionSecretToRef:
     name: schmetterpause-cnpg-backup
     namespace: schmetterpause
+---
+apiVersion: vault.stuttgart-things.com/v1alpha1
+kind: VaultSecretSet
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: vault-backup
+  labels:
+    crossplane.io/composite: schmetterpause-cnpg
+  name: schmetterpause-cnpg-backup
+  namespace: schmetterpause
+  ownerReferences:
+  - apiVersion: storage.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MinioBucket
+    name: schmetterpause-cnpg
+    uid: 91890360-f888-51a1-b8f9-6acf1b1a2416
+spec:
+  keepOnDelete: false
+  mount:
+    create: false
+    path: minio-buckets
+    type: kv-v2
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: vault-cluster-secrets
+  secrets:
+  - data:
+    - key: AWS_ACCESS_KEY_ID
+      secretKeyRef:
+        key: AWS_ACCESS_KEY_ID
+        name: schmetterpause-cnpg-backup
+    - key: AWS_SECRET_ACCESS_KEY
+      secretKeyRef:
+        key: AWS_SECRET_ACCESS_KEY
+        name: schmetterpause-cnpg-backup
+    - key: BUCKET
+      value: schmetterpause-cnpg
+    - key: AWS_REGION
+      value: us-east-1
+    - key: AWS_ENDPOINT_URL
+      value: https://artifacts.platform.sthings-vsphere.labul.sva.de
+    deleteAllVersions: true
+    path: groups/schmetterpause/schmetterpause-cnpg
 ---
 apiVersion: opentofu.m.upbound.io/v1beta1
 kind: Workspace

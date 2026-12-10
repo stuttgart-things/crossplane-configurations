@@ -35,6 +35,15 @@ spec:
       connectionSecret:
         name: schmetterpause-cnpg-backup
         namespace: schmetterpause
+      # The same keys into Vault as well (VaultSecretSet in schmetterpause,
+      # next to the Secret), for consumers that read Vault rather than this
+      # cluster. Every field set, defaults included (render applies none).
+      vault:
+        providerConfigRef:
+          name: vault-cluster-secrets
+          kind: ClusterProviderConfig
+        mount: minio-buckets
+        path: groups/schmetterpause/schmetterpause-cnpg
     # A read-only auditor, raw because `bucket` scope always allows writes.
     - name: auditor
       scope: custom
