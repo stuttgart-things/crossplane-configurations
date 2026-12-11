@@ -32,7 +32,7 @@ on:
       - 'tests/kyverno/**'
 
 # One run per branch. Without this a second push leaves the first run alive and
-# competing for dagger-labda, which is the runner every heavy job here shares —
+# competing for dagger-labul, which is the runner every heavy job here shares —
 # and contention there is what turns a 30-second preview into a 20-minute one.
 #
 # PR runs only: a push to main must never cancel a run that is publishing.
@@ -43,7 +43,7 @@ concurrency:
 jobs:
   discover:
     # git diff + jq. Nothing here needs dagger or the self-hosted runner, and a
-    # slot on dagger-labda is the scarce resource.
+    # slot on dagger-labul is the scarce resource.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -105,7 +105,7 @@ jobs:
   pre-commit:
     uses: stuttgart-things/github-workflow-templates/.github/workflows/call-pre-commit.yaml@15bb803fd72658fda50120f8a566d5594061e6ee # v1.2.0
     with:
-      runs-on: dagger-labda
+      runs-on: dagger-labul
     secrets: inherit
 
   # Structural invariant lint — parses the package YAML and asserts shape (XRD
@@ -152,7 +152,7 @@ jobs:
     uses: stuttgart-things/github-workflow-templates/.github/workflows/call-crossplane-verify.yaml@15bb803fd72658fda50120f8a566d5594061e6ee # v1.2.0
     with:
       src: ${{ matrix.config }}
-      runs-on: dagger-labda
+      runs-on: dagger-labul
     secrets: inherit
 
   # Phase 1 of the CI/CD roadmap (docs/ci-cd-roadmap.md): per-changed-Configuration
@@ -165,7 +165,7 @@ jobs:
     #
     # This ordering was originally introduced to cure the long preview hangs of
     # 2026-08-16, on the theory that two dagger jobs sharing one engine on
-    # dagger-labda were contending. That theory was WRONG, and the ordering did
+    # the shared runner were contending. That theory was WRONG, and the ordering did
     # not cure anything — see the step timeout below for what actually hangs.
     # Kept only for the reason above.
     needs: [discover, verify]
@@ -176,7 +176,7 @@ jobs:
       fail-fast: false
       matrix:
         config: ${{ fromJson(needs.discover.outputs.configs) }}
-    runs-on: dagger-labda
+    runs-on: dagger-labul
     # Backstop only — the step timeout below is what should fire. Without any
     # timeout a hung job blocks the PR for GitHub's default of SIX HOURS.
     timeout-minutes: 20
@@ -257,7 +257,7 @@ jobs:
         timeout-minutes: 4
         uses: dagger/dagger-for-github@27b130bf0f79a7f6fbbbe0fbca6760dc9bb40a77 # v8.4.1
         with:
-          # Must match every other dagger job that can run on dagger-labda at
+          # Must match every other dagger job that can run on dagger-labul at
           # the same time: the dagger-version default of the reusable workflows
           # (call-pre-commit, call-crossplane-verify) in github-workflow-templates.
           # Don't name the current version in this comment, see below.
