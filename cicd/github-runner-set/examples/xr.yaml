@@ -1,10 +1,11 @@
 ---
 # One repository's runner set in the shape the fleet uses on a dedicated
 # runner cluster: Crossplane installs into its own cluster through
-# `in-cluster`, kubernetes container mode on openebs-hostpath. Public repositories run pull-request
-# code here, so every job must declare a `container:` (requireJobContainer)
-# and job pods get the pod template from the ConfigMap `arc-job-pod-template`
-# (no ServiceAccount token) — see the README, "Untrusted code".
+# `in-cluster`, kubernetes container mode on openebs-hostpath. Public
+# repositories run pull-request code here, so every job must declare a
+# `container:` (requireJobContainer) and job pods get the pod template from
+# the ConfigMap `arc-job-pod-template` (no ServiceAccount token) — see the
+# README, "Untrusted code".
 #
 # clusterName `in-cluster` keeps the old scale set name
 # `ghr-ansible-in-cluster`, which is the `runs-on:` label workflows use.

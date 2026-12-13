@@ -67,11 +67,11 @@ metadata:
   name: stuttgart-things-org
   namespace: crossplane-system
 spec:
-  clusterName: sthings-runner
-  githubConfigSecret: github-arc   # runs-on: ghr-stuttgart-things-sthings-runner
+  clusterName: runner-cluster
+  githubConfigSecret: github-arc   # runs-on: ghr-stuttgart-things-runner-cluster
 ```
 
-### One repository (LabDA sthings-runner shape)
+### One repository on a dedicated runner cluster
 
 ```yaml
 apiVersion: resources.stuttgart-things.com/v1alpha1
@@ -86,9 +86,14 @@ spec:
   githubConfigSecret: github-arc
   containerMode:
     type: kubernetes
+    requireJobContainer: true        # default; jobs without `container:` fail
+    jobPodTemplate:
+      configMapName: arc-job-pod-template   # see "Untrusted code"
     storageClassName: openebs-hostpath
     storage: 50Mi
 ```
+
+`clusterName: in-cluster` with `helmProviderConfigRef: in-cluster` is the shape for a cluster whose own Crossplane installs the runners; the ConfigMap `arc-job-pod-template` must exist in `arc-runners` (example under [Untrusted code](#untrusted-code)).
 
 Every field: [`examples/xr-max.yaml`](examples/xr-max.yaml). `spec.values` is merged last; maps merge, **lists are replaced** — setting `values.template` replaces the runner container the composition builds.
 

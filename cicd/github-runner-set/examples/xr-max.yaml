@@ -9,21 +9,21 @@
 apiVersion: resources.stuttgart-things.com/v1alpha1
 kind: GithubRunnerSet
 metadata:
-  name: dagger-labda-max
+  name: dagger-max
   namespace: crossplane-system
 spec:
-  clusterName: labda-runner
-  helmProviderConfigRef: labda-runner-helm
+  clusterName: runner-cluster
+  helmProviderConfigRef: runner-cluster-helm
   namespace: arc-runners
   version: "0.15.0"
   organization: stuttgart-things
   repository: dagger
   githubConfigUrl: https://github.com/stuttgart-things/dagger
   githubConfigSecret: github-app-arc # pragma: allowlist secret
-  runnerScaleSetName: dagger-labda
-  runnerGroup: labda
+  runnerScaleSetName: dagger-runners
+  runnerGroup: ci
   scaleSetLabels:
-    - labda
+    - ci
     - linux-x64
   minRunners: 1
   maxRunners: 5
