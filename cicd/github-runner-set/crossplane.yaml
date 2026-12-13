@@ -6,7 +6,7 @@ metadata:
   annotations:
     # Local convention used by `task push` to bump and re-publish.
     # Not a Crossplane-standard field — the true package version is the OCI tag.
-    meta.crossplane.io/version: v0.1.0
+    meta.crossplane.io/version: v0.2.0
     meta.crossplane.io/maintainer: patrick.hermann@sva.de
     meta.crossplane.io/source: github.com/stuttgart-things/crossplane-configurations
     meta.crossplane.io/license: Apache-2.0
@@ -37,11 +37,22 @@ metadata:
       App. The chart is handed the name only, so the credential is in neither
       the XR, the managed resource nor the Helm release values.
 
+      ## Untrusted code
+
+      The chart's kube-mode Role lets the runner ServiceAccount read every
+      Secret in `spec.namespace`, and ARC reads `githubConfigSecret` from that
+      same namespace, so job code must never run inside the runner pod.
+      `containerMode.requireJobContainer` defaults to `true` (jobs without
+      `container:` fail), and `containerMode.jobPodTemplate` hands the
+      container hook a pod template (e.g. `automountServiceAccountToken:
+      false`) for every job pod it creates.
+
       ## Cluster preconditions
 
       - The ARC controller on the target cluster (Configuration
         `github-arc-controller`), on the same chart version.
       - The credential Secret in `spec.namespace` (External Secrets).
+      - With `containerMode.jobPodTemplate`: its ConfigMap in `spec.namespace`.
       - provider-helm and a `ClusterProviderConfig` (helm) named
         `{clusterName}-helm` or `spec.helmProviderConfigRef`.
 spec:

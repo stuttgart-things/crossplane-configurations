@@ -2,14 +2,14 @@
 apiVersion: resources.stuttgart-things.com/v1alpha1
 kind: GithubRunnerSet
 metadata:
-  name: dagger-labda-max
+  name: dagger-max
   namespace: crossplane-system
 spec:
   crossplane:
     resourceRefs:
     - apiVersion: helm.m.crossplane.io/v1beta1
       kind: Release
-      name: dagger-labda-max-47e899bc4669
+      name: dagger-max-e9edcc4de777
 status:
   chartVersion: 0.15.0
   conditions:
@@ -28,29 +28,29 @@ status:
     type: Ready
   githubConfigUrl: https://github.com/stuttgart-things/dagger
   namespace: arc-runners
-  runnerScaleSetName: dagger-labda
+  runnerScaleSetName: dagger-runners
 ---
 apiVersion: helm.m.crossplane.io/v1beta1
 kind: Release
 metadata:
   annotations:
     crossplane.io/composition-resource-name: runner-set
-    crossplane.io/external-name: dagger-labda
-  generateName: dagger-labda-max-
+    crossplane.io/external-name: dagger-runners
+  generateName: dagger-max-
   labels:
-    app.kubernetes.io/instance: dagger-labda-max
+    app.kubernetes.io/instance: dagger-max
     app.kubernetes.io/managed-by: crossplane
     app.kubernetes.io/name: github-runner-set
-    crossplane.io/composite: dagger-labda-max
-  name: dagger-labda-max-47e899bc4669
+    crossplane.io/composite: dagger-max
+  name: dagger-max-e9edcc4de777
   namespace: crossplane-system
   ownerReferences:
   - apiVersion: resources.stuttgart-things.com/v1alpha1
     blockOwnerDeletion: true
     controller: true
     kind: GithubRunnerSet
-    name: dagger-labda-max
-    uid: 89f58737-d146-59a6-91e3-fd1630c8dea9
+    name: dagger-max
+    uid: f16ef40c-168e-587b-899c-81a32d1559b8
 spec:
   forProvider:
     chart:
@@ -85,10 +85,10 @@ spec:
                 memory: 64Mi
       maxRunners: 5
       minRunners: 1
-      runnerGroup: labda
-      runnerScaleSetName: dagger-labda
+      runnerGroup: ci
+      runnerScaleSetName: dagger-runners
       scaleSetLabels:
-      - labda
+      - ci
       - linux-x64
       template:
         spec:
@@ -98,10 +98,20 @@ spec:
             env:
             - name: ACTIONS_RUNNER_REQUIRE_JOB_CONTAINER
               value: "true"
+            - name: ACTIONS_RUNNER_CONTAINER_HOOK_TEMPLATE
+              value: /home/runner/job-pod-template/pod-template.yaml
             image: ghcr.io/actions/actions-runner:2.338.0
             name: runner
+            volumeMounts:
+            - mountPath: /home/runner/job-pod-template
+              name: job-pod-template
+              readOnly: true
+          volumes:
+          - configMap:
+              name: arc-job-pod-template
+            name: job-pod-template
     wait: true
   providerConfigRef:
     kind: ClusterProviderConfig
-    name: labda-runner-helm
+    name: runner-cluster-helm
   rollbackLimit: 3

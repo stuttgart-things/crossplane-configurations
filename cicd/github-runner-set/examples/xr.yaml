@@ -1,9 +1,11 @@
 ---
-# The LabDA sthings-runner shape, one of the ~18 repository runner sets that
-# clusters/labda/vsphere/sthings-runner/github/runners.yaml declares today:
-# Crossplane installs into its own cluster through `in-cluster`, kubernetes
-# container mode on openebs-hostpath, jobs without a `container:` run inside
-# the runner pod.
+# One repository's runner set in the shape the fleet uses on a dedicated
+# runner cluster: Crossplane installs into its own cluster through
+# `in-cluster`, kubernetes container mode on openebs-hostpath. Public
+# repositories run pull-request code here, so every job must declare a
+# `container:` (requireJobContainer) and job pods get the pod template from
+# the ConfigMap `arc-job-pod-template` (no ServiceAccount token) — see the
+# README, "Untrusted code".
 #
 # clusterName `in-cluster` keeps the old scale set name
 # `ghr-ansible-in-cluster`, which is the `runs-on:` label workflows use.
@@ -26,6 +28,8 @@ spec:
     tag: "2.338.0"
   containerMode:
     type: kubernetes
-    requireJobContainer: false
+    requireJobContainer: true
+    jobPodTemplate:
+      configMapName: arc-job-pod-template
     storageClassName: openebs-hostpath
     storage: 50Mi

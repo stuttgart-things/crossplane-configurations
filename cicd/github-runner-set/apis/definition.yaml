@@ -152,11 +152,41 @@ spec:
                         defined by the template only.
                     requireJobContainer:
                       type: boolean
-                      default: false
+                      default: true
                       description: >-
-                        kubernetes modes only — when false, jobs without a
-                        `container:` run inside the runner pod itself
-                        (ACTIONS_RUNNER_REQUIRE_JOB_CONTAINER).
+                        kubernetes modes only (ACTIONS_RUNNER_REQUIRE_JOB_CONTAINER).
+                        true (default, as in the chart): a job without a
+                        `container:` fails. false: such a job runs inside the
+                        runner pod itself, which mounts the runner
+                        ServiceAccount token — and the chart's kube-mode Role
+                        lets that token read every Secret in `namespace`,
+                        including githubConfigSecret. Keep true wherever
+                        untrusted code (pull requests) can run.
+                    jobPodTemplate:
+                      type: object
+                      description: >-
+                        kubernetes modes only — a pod template extension the
+                        container hook merges into every job pod and
+                        container-step Job it creates
+                        (ACTIONS_RUNNER_CONTAINER_HOOK_TEMPLATE), e.g. to set
+                        automountServiceAccountToken: false, a securityContext
+                        or labels for a NetworkPolicy. The ConfigMap must
+                        already exist in `namespace`; it is mounted read-only
+                        into the runner container.
+                      required:
+                        - configMapName
+                      properties:
+                        configMapName:
+                          type: string
+                          minLength: 1
+                          description: Name of the ConfigMap in `namespace`.
+                        key:
+                          type: string
+                          default: template.yaml
+                          description: >-
+                            Key in the ConfigMap holding the PodTemplateSpec
+                            YAML (metadata, spec; a container named `$job`
+                            extends the job container).
                     storageClassName:
                       type: string
                       description: >-

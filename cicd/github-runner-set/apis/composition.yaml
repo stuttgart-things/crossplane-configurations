@@ -55,13 +55,25 @@ spec:
 
             {{- /* Runner container. In the kubernetes modes the chart adds the
                    container-hooks env, the pod-name env and the work mount
-                   itself; we only pin ACTIONS_RUNNER_REQUIRE_JOB_CONTAINER, which
-                   the chart would otherwise force to "true". */}}
+                   itself; we pin ACTIONS_RUNNER_REQUIRE_JOB_CONTAINER (default
+                   "true", like the chart: a step without `container:` would
+                   otherwise run inside the runner pod, next to the runner's
+                   ServiceAccount token) and, with jobPodTemplate, point the
+                   container hook at a pod template extension mounted from a
+                   ConfigMap. */}}
             {{- $runner := dict "name" "runner" "image" $image "command" (list "/home/runner/run.sh") }}
+            {{- $podVolumes := list }}
             {{- if $kubeMode }}
-            {{- $req := "false" }}
-            {{- if $cm.requireJobContainer }}{{ $req = "true" }}{{ end }}
-            {{- $_ := set $runner "env" (list (dict "name" "ACTIONS_RUNNER_REQUIRE_JOB_CONTAINER" "value" $req)) }}
+            {{- $req := "true" }}
+            {{- if and (hasKey $cm "requireJobContainer") (not $cm.requireJobContainer) }}{{ $req = "false" }}{{ end }}
+            {{- $env := list (dict "name" "ACTIONS_RUNNER_REQUIRE_JOB_CONTAINER" "value" $req) }}
+            {{- with $cm.jobPodTemplate }}
+            {{- $tplKey := .key | default "template.yaml" }}
+            {{- $env = append $env (dict "name" "ACTIONS_RUNNER_CONTAINER_HOOK_TEMPLATE" "value" (printf "/home/runner/job-pod-template/%s" $tplKey)) }}
+            {{- $_ := set $runner "volumeMounts" (list (dict "name" "job-pod-template" "mountPath" "/home/runner/job-pod-template" "readOnly" true)) }}
+            {{- $podVolumes = append $podVolumes (dict "name" "job-pod-template" "configMap" (dict "name" .configMapName)) }}
+            {{- end }}
+            {{- $_ := set $runner "env" $env }}
             {{- end }}
 
             {{- /* githubConfigSecret is a STRING: the name of a Secret that
@@ -72,6 +84,7 @@ spec:
                   "githubConfigSecret" $spec.githubConfigSecret
                   "runnerScaleSetName" $name
                   "template" (dict "spec" (dict "containers" (list $runner))) }}
+            {{- if $podVolumes }}{{ $_ := set $values.template.spec "volumes" $podVolumes }}{{ end }}
             {{- if hasKey $spec "minRunners" }}{{ $_ := set $values "minRunners" $spec.minRunners }}{{ end }}
             {{- if hasKey $spec "maxRunners" }}{{ $_ := set $values "maxRunners" $spec.maxRunners }}{{ end }}
             {{- with $spec.runnerGroup }}{{ $_ := set $values "runnerGroup" . }}{{ end }}
