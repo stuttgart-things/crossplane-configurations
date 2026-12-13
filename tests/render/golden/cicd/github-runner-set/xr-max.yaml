@@ -98,8 +98,18 @@ spec:
             env:
             - name: ACTIONS_RUNNER_REQUIRE_JOB_CONTAINER
               value: "true"
+            - name: ACTIONS_RUNNER_CONTAINER_HOOK_TEMPLATE
+              value: /home/runner/job-pod-template/pod-template.yaml
             image: ghcr.io/actions/actions-runner:2.338.0
             name: runner
+            volumeMounts:
+            - mountPath: /home/runner/job-pod-template
+              name: job-pod-template
+              readOnly: true
+          volumes:
+          - configMap:
+              name: arc-job-pod-template
+            name: job-pod-template
     wait: true
   providerConfigRef:
     kind: ClusterProviderConfig

@@ -119,7 +119,7 @@ Entry points (nothing in this repo depends on them): `cluster`, `packer-release`
 | cicd | [ansible-run](../../cicd/ansible-run/) | `AnsibleRun` | `resources.stuttgart-things.com` | Namespaced | v0.3.3 | — |
 | cicd | [cluster-backup](../../cicd/cluster-backup/) | `ClusterBackup` | `resources.stuttgart-things.com` | Namespaced | v0.2.0 | — |
 | cicd | [github-arc-controller](../../cicd/github-arc-controller/) | `GithubArcController` | `resources.stuttgart-things.com` | Namespaced | v0.1.0 | — |
-| cicd | [github-runner-set](../../cicd/github-runner-set/) | `GithubRunnerSet` | `resources.stuttgart-things.com` | Namespaced | v0.1.0 | — |
+| cicd | [github-runner-set](../../cicd/github-runner-set/) | `GithubRunnerSet` | `resources.stuttgart-things.com` | Namespaced | v0.2.0 | — |
 | cicd | [packer-build](../../cicd/packer-build/) | `PackerBuild` | `resources.stuttgart-things.com` | Namespaced | v0.7.0 | — |
 | cicd | [packer-release](../../cicd/packer-release/) | `PackerRelease` | `resources.stuttgart-things.com` | Namespaced | v0.7.0 | `packer-build`, `vm-provision` |
 | cicd | [scheduled-run](../../cicd/scheduled-run/) | `ScheduledRun` | `resources.stuttgart-things.com` | Namespaced | v0.2.0 | — |

@@ -33,6 +33,9 @@ spec:
   containerMode:
     type: kubernetes
     requireJobContainer: true
+    jobPodTemplate:
+      configMapName: arc-job-pod-template
+      key: pod-template.yaml
     storageClassName: openebs-hostpath
     storage: 2Gi
   controllerServiceAccount:
