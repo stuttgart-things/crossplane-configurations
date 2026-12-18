@@ -38,6 +38,10 @@ data:
       # (AppSecretProfile argocd). One path segment on cicd/data/+.
       cicd:
         - read-cicd-clusters
+      # A policy per cluster (cluster >= v0.23.0): {cluster} becomes the
+      # order's clusterName -- bucket keys under minio-buckets/clusters/<cluster>/.
+      minio-buckets:
+        - minio-buckets-cluster-{cluster}
     # --- app secrets (AppSecretProfiles, #464) -------------------------------
     # Logical mount of a profile -> the real KV mount in this Vault.
     mounts:
