@@ -770,9 +770,10 @@ spec:
                     spec.environmentConfig maps each store to (`vault.secretStores`).
                     A store that environment does not map fails the render, so
                     the mapping doubles as an allow-list. A mapped policy name
-                    may contain `{cluster}`, replaced by clusterName (v0.23.0,
-                    xplane-cluster 0.34.0): a policy per cluster from one
-                    mapping, e.g. minio-buckets-cluster-{cluster}.
+                    may contain `{cluster}`, replaced by clusterName, else
+                    metadata.name (v0.23.1, xplane-cluster 0.34.1): a policy
+                    per cluster from one mapping, e.g.
+                    minio-buckets-cluster-{cluster}.
 
                     In rancher mode tokenPolicies are never taken from the order:
                     a hand-written tokenPolicies on platform.vaultIssuer or any
