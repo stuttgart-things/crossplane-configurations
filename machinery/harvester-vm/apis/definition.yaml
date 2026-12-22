@@ -264,6 +264,15 @@ spec:
                             type: string
                           networkName:
                             type: string
+                          macAddress:
+                            type: string
+                            pattern: '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
+                            description: |
+                              Fixed MAC address. When omitted, the one Harvester
+                              generated is kept. Set it when the VM already
+                              exists and this XR takes it over: before the first
+                              apply nothing is observed, and the VM would lose
+                              its MAC and its DHCP lease.
                         required:
                           - name
                           - networkName

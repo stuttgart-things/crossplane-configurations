@@ -256,6 +256,7 @@ spec:
                   name: gpu0
                 interfaces:
                 - bridge: {}
+                  macAddress: "02:00:00:00:00:01"
                   model: virtio
                   name: default
               features:

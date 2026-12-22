@@ -51,6 +51,7 @@ Per-VM settings (vm name, cpu, memory, disk, cloud-init users/packages, …) com
 | `vm.cpu.cores` | XR (required) | - | vCPU cores |
 | `vm.resources.memory` / `vm.resources.cpu` | XR (required) | - | Memory / CPU limits |
 | `vm.networks` | XR | from EnvironmentConfig `networkName` | Multus networks; one `default` interface to `networkName` when omitted |
+| `vm.networks[].macAddress` | XR | the VM's current MAC | Fixed MAC, e.g. for a static DHCP lease. Required when the XR takes over an existing VM, see [MAC address](#mac-address) |
 | `vm.hostDevices` | XR | - | PCI passthrough (`[{name, deviceName}]`), e.g. a GPU. See [PCI passthrough](#pci-passthrough-gpu) |
 | `vm.*` | XR | various | os, runStrategy, machineType, … (see XRD) |
 | `providerConfigRef` | XR or EnvironmentConfig | - | provider-kubernetes ClusterProviderConfig name |
@@ -79,6 +80,19 @@ See [`examples/xr.yaml`](examples/xr.yaml) — VM sized per spec, infra inherite
 ### Maximum
 
 See [`examples/xr-max.yaml`](examples/xr-max.yaml) — every field set explicitly, overriding all EnvironmentConfig defaults.
+
+## MAC address
+
+Harvester generates a MAC and writes it into the VM. The Composition reads it
+back (VM spec, else the annotation `harvesterhci.io/mac-address`, else the
+running VMI) and re-emits it. Without that, provider-kubernetes with
+server-side apply removes it: the VM reports `RestartRequired` and gets a new
+MAC, and another DHCP address, on its next start.
+
+**Taking over an existing VM** (moved from another management cluster): set
+`spec.vm.networks[].macAddress`. Before the first apply nothing is observed, so
+the MAC cannot be kept on its own. Set `hostDevices[].name` to the name the VM
+carries on Harvester as well.
 
 ## PCI passthrough (GPU)
 

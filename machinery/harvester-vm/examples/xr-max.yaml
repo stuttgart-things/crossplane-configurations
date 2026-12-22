@@ -74,6 +74,8 @@ spec:
     networks:
       - name: default
         networkName: default/vms
+        # Fixed MAC, e.g. for a static DHCP lease. Omitted: the generated one is kept.
+        macAddress: "02:00:00:00:00:01"
     # PCI passthrough, e.g. a GPU. deviceName = the PCIDevice's
     # .status.resourceName once passthrough is enabled in Harvester.
     hostDevices:

@@ -341,6 +341,35 @@ spec:
             {{-     $ip = dig "ipAddress" "" (index $ifaces 0) }}
             {{-   end }}
             {{- end }}
+            {{- /* MAC per interface: spec.vm.networks[].macAddress, else the one
+                   the VM already has. Harvester writes the generated MAC into
+                   the VM, but `interfaces` is an atomic list: a server-side
+                   apply without the MAC removes it, the VM latches
+                   RestartRequired and gets a NEW MAC on the next start -- and
+                   with it another DHCP address (harvester#979). So it is
+                   re-emitted from what is observed, weakest source first:
+                   running VMI, Harvester's annotation on the VM (survives the
+                   removal), the VM spec itself. Nothing is observed before the
+                   first apply: a VM that ALREADY exists (adopted from another
+                   cluster) needs macAddress in the XR. */}}
+            {{- $macs := dict }}
+            {{- $obs := .observed.resources | default dict }}
+            {{- $obsVMI := index $obs (print $vmName "-vmi") }}
+            {{- if $obsVMI }}
+            {{-   range (dig "status" "atProvider" "manifest" "spec" "domain" "devices" "interfaces" list $obsVMI.resource) }}
+            {{-     if .macAddress }}{{ $_ := set $macs .name .macAddress }}{{ end }}
+            {{-   end }}
+            {{- end }}
+            {{- $obsVM := index $obs (print $vmName "-vm") }}
+            {{- if $obsVM }}
+            {{-   $macJSON := dig "status" "atProvider" "manifest" "metadata" "annotations" "harvesterhci.io/mac-address" "" $obsVM.resource }}
+            {{-   if $macJSON }}
+            {{-     range $n, $m := (fromJson $macJSON) }}{{ $_ := set $macs $n $m }}{{ end }}
+            {{-   end }}
+            {{-   range (dig "status" "atProvider" "manifest" "spec" "template" "spec" "domain" "devices" "interfaces" list $obsVM.resource) }}
+            {{-     if .macAddress }}{{ $_ := set $macs .name .macAddress }}{{ end }}
+            {{-   end }}
+            {{- end }}
             {{- /* Optional Ansible: opt-in (enabled defaults false). The
                    AnsibleRun is emitted further down, gated on the VM being
                    Running with a known IP. ansibleReady is true when Ansible is
@@ -470,11 +499,17 @@ spec:
                               - name: {{ .name }}
                                 bridge: {}
                                 model: virtio
+                                {{- with (.macAddress | default (index $macs .name)) }}
+                                macAddress: {{ . | quote }}
+                                {{- end }}
                             {{- end }}
                             {{- else }}
                               - name: default
                                 bridge: {}
                                 model: virtio
+                                {{- with (index $macs "default") }}
+                                macAddress: {{ . | quote }}
+                                {{- end }}
                             {{- end }}
                             {{- if $xr.spec.vm.hostDevices }}
                             # PCI passthrough (e.g. a GPU). deviceName is the

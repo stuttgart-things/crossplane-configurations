@@ -1,0 +1,52 @@
+---
+# harvester#979: the VM spec carries the MAC Harvester generated. Expected: re-emitted (…:0a), not the VMI's.
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: dev9-vm
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: dev9-vm
+status:
+  atProvider:
+    manifest:
+      apiVersion: kubevirt.io/v1
+      kind: VirtualMachine
+      metadata:
+        name: dev9
+        namespace: vms
+        annotations:
+          harvesterhci.io/mac-address: '{"default":"02:00:00:00:00:0a"}'
+      spec:
+        template:
+          spec:
+            domain:
+              devices:
+                interfaces:
+                  - name: default
+                    bridge: {}
+                    model: virtio
+                    macAddress: 02:00:00:00:00:0a
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: dev9-vmi
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: dev9-vmi
+status:
+  atProvider:
+    manifest:
+      apiVersion: kubevirt.io/v1
+      kind: VirtualMachineInstance
+      metadata:
+        name: dev9
+        namespace: vms
+      spec:
+        domain:
+          devices:
+            interfaces:
+              - name: default
+                bridge: {}
+                macAddress: "02:00:00:00:00:0c"
