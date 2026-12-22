@@ -1,0 +1,26 @@
+---
+# Take over an EXISTING Harvester VM (moved from another management cluster).
+# Set the MAC and the host device name the VM carries on Harvester: before the
+# first apply nothing is observed, so without them the VM gets a new MAC (and
+# another DHCP address) on its next start (harvester#979).
+#
+# ansible: false -- otherwise the play runs again on the existing VM. The
+# EnvironmentConfig must still map `os` to the image the disk was made from,
+# because a PVC's storageClassName is immutable.
+#
+#   kubectl -n vms get vm <name> -o jsonpath='{.spec.template.spec.domain.devices}'
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: XVirtualMachine
+metadata:
+  name: vm-takeover
+  namespace: default
+spec:
+  size: xlarge
+  provider: harvester
+  environment: labul
+  os: ubuntu24
+  ansible: false
+  macAddress: "02:00:00:00:00:01"
+  hostDevices:
+    - name: harvester-000001000
+      deviceName: nvidia.com/2d04

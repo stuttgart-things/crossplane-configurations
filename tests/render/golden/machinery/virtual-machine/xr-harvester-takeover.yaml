@@ -1,0 +1,87 @@
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: XVirtualMachine
+metadata:
+  name: vm-takeover
+  namespace: default
+spec:
+  crossplane:
+    resourceRefs:
+    - apiVersion: resources.stuttgart-things.com/v1alpha1
+      kind: HarvesterVM
+      name: vm-takeover
+status:
+  ansibleReady: false
+  conditions:
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: WatchCircuitClosed
+    status: "True"
+    type: Responsive
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: ReconcileSuccess
+    status: "True"
+    type: Synced
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    message: 'Unready resources: vm-takeover'
+    reason: Creating
+    status: "False"
+    type: Ready
+  share:
+    environment: labul
+    ip: []
+    provider: harvester
+    size: xlarge
+  vmReady: false
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: HarvesterVM
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: vm-takeover
+  labels:
+    crossplane.io/composite: vm-takeover
+  name: vm-takeover
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: XVirtualMachine
+    name: vm-takeover
+    uid: 973c17d4-c27b-58c8-9027-e5909245c712
+spec:
+  ansible:
+    enabled: false
+  cloudInit:
+    hostname: vm-takeover
+    namespace: vms
+    sshPasswordAuth: false
+    users:
+    - lockPasswd: false
+      name: sthings
+      shell: /bin/bash
+      sshAuthorizedKeys:
+      - ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC...
+      sudo: ALL=(ALL) NOPASSWD:ALL
+    vmName: vm-takeover
+  providerConfigRef: harvester
+  vm:
+    cpu:
+      cores: 16
+    hostDevices:
+    - deviceName: nvidia.com/2d04
+      name: harvester-000001000
+    networks:
+    - macAddress: "02:00:00:00:00:01"
+      name: default
+      networkName: default/vms
+    resources:
+      cpu: "16"
+      memory: 16384Mi
+  volume:
+    imageId: default/image-ubuntu-24
+    namespace: vms
+    pvcName: vm-takeover-disk
+    storage: 256Gi
+    storageClassName: lh-00000000-ubuntu24-backingimage-class
+    volumeMode: Block

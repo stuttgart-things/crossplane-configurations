@@ -93,6 +93,14 @@ spec:
                     it fails with "Permission denied (publickey)" — set
                     `ansible: false` there.
                   default: true
+                macAddress:
+                  type: string
+                  pattern: '^([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}$'
+                  description: |
+                    harvester only: fixed MAC of the VM's network interface,
+                    e.g. for a static DHCP lease. When omitted, the generated
+                    one is kept. Set it when the XR takes over an existing VM.
+                    Needs harvester-vm >= v0.2.1; older versions drop it.
                 hostDevices:
                   type: array
                   description: |

@@ -1,0 +1,52 @@
+---
+# harvester#979: the XR sets macAddress. Expected: …:01 from the XR wins over the observed …:0a.
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: harvester-vm-max-vm
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: harvester-vm-max-vm
+status:
+  atProvider:
+    manifest:
+      apiVersion: kubevirt.io/v1
+      kind: VirtualMachine
+      metadata:
+        name: harvester-vm-max
+        namespace: vms
+        annotations:
+          harvesterhci.io/mac-address: '{"default":"02:00:00:00:00:0a"}'
+      spec:
+        template:
+          spec:
+            domain:
+              devices:
+                interfaces:
+                  - name: default
+                    bridge: {}
+                    model: virtio
+                    macAddress: 02:00:00:00:00:0a
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: harvester-vm-max-vmi
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: harvester-vm-max-vmi
+status:
+  atProvider:
+    manifest:
+      apiVersion: kubevirt.io/v1
+      kind: VirtualMachineInstance
+      metadata:
+        name: harvester-vm-max
+        namespace: vms
+      spec:
+        domain:
+          devices:
+            interfaces:
+              - name: default
+                bridge: {}
+                macAddress: "02:00:00:00:00:0a"
