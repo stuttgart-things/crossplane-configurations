@@ -17,7 +17,8 @@ metadata:
       CONSUMED FROM ANOTHER REPO since 2026-09-12. The claims it gates used to
       live here under tests/envs/harvester/; they are now the harvester target
       env's own state, in stuttgart-things/harvester under
-      clusters/crossplane-mgmt/xrs/, and that repo's validate-claims.yml checks
+      clusters/crossplane-mgmt/xrs/ and clusters/machinery-hv/, and that
+      repo's validate-claims.yml checks
       this directory out and runs it against them. So this file has a consumer
       outside this repository: tightening a rule here starts failing PRs there
       on the next run.
@@ -58,20 +59,40 @@ spec:
                   # resources.stuttgart-things.com
                   - AnsibleRun
                   - CloudInit
+                  - ClusterBackup
                   - GithubArcController
                   - GithubRunnerSet
                   - HarvesterVM
                   - ManagedNamespace
+                  - NativeProxmoxVM
+                  - NativeVsphereVM
+                  - PackerBuild
+                  - PackerRelease
                   - ProxmoxVM
                   - RancherCluster
+                  - ScheduledRun
+                  - TofuRun
+                  - VMBatch
                   - VMProvision
                   - VolumeClaim
                   - VsphereVM
+                  - XIPReservation
                   - XVirtualMachine
                   # config.stuttgart-things.com
+                  - ArgocdCluster
+                  - Capability
+                  - Cilium
+                  - ClusterAccess
+                  - ClusterStack
+                  - Cni
+                  - FluxApps
+                  - FluxInit
+                  - ManagementPlane
+                  - Platform
                   - VaultConfig
                   - VaultIssuer
                   - VaultK8sAuth
+                  - VaultPkiSecret
 
     # ── 2. Naming convention ───────────────────────────────────────────────
     # metadata.name must be a lowercase RFC-1123 label.
