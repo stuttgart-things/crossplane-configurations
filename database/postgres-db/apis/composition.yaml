@@ -1,0 +1,278 @@
+---
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: postgres-db
+  labels:
+    crossplane.io/xrd: postgresdbs.database.stuttgart-things.com
+spec:
+  compositeTypeRef:
+    apiVersion: database.stuttgart-things.com/v1alpha1
+    kind: PostgresDB
+  mode: Pipeline
+  pipeline:
+    - step: render
+      functionRef:
+        name: function-kcl
+      input:
+        apiVersion: krm.kcl.dev/v1alpha1
+        kind: KCLInput
+        metadata:
+          name: postgres-db
+        spec:
+          source: | # pragma: allowlist secret
+            oxr = option("params").oxr
+            _ocds = option("params")?.ocds or {}
+
+            _xr = oxr.metadata.name
+            _xrNs = oxr.metadata?.namespace or "crossplane-system"
+            _spec = oxr.spec
+
+            # XRD defaults are repeated here: `crossplane render` applies none.
+            _cluster = _spec.clusterName
+            _pcr = _spec?.kubernetesProviderConfigRef or "{}-kubernetes".format(_cluster)
+            _pg = _spec.postgresCluster.name
+            _pgNs = _spec.postgresCluster?.namespace or "postgres-shared"
+            _db = _spec.database
+            # `_` is not valid in a Kubernetes name; `-` is not valid in
+            # spec.database, so this cannot make two databases collide.
+            _dbK8s = _db.replace("_", "-")
+            _obj = "{}-{}".format(_pg, _dbK8s)
+            _host = "{}-rw.{}.svc".format(_pg, _pgNs)
+            _appNs = _spec.app.namespace
+            _appSecret = _spec.app?.secretName or "postgres-{}".format(_dbK8s)
+            _drop = (_spec?.deletionPolicy or "Orphan") == "Delete"
+            _reclaim = "delete" if _drop else "retain"
+            _rotate = _spec?.rotatePassword or False
+
+            _vault = _spec?.vault or {}
+            _mount = _vault?.mount or "postgres"
+            _vpc = _vault?.providerConfigRef or "vault-cluster-secrets"
+            _secretStore = _vault?.secretStore or "vault-postgres"
+            _entry = "clusters/{}/{}".format(_cluster, _obj)
+
+            # user:default/<name> -> users/<name>, group:default/<team> -> groups/<team>
+            _owner = _spec?.owner or ""
+            _ownerEntry = "{}s/{}/{}-{}".format(_owner.split(":")[0], _owner.split("/")[1], _cluster, _obj) if _owner else ""
+
+            _object = lambda key: str, manifest: any, policies: any, readiness: any -> any {
+                {
+                    apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                    kind = "Object"
+                    metadata = {
+                        name = "{}-{}".format(_xr, key)
+                        namespace = _xrNs
+                        annotations = {"krm.kcl.dev/composition-resource-name" = key}
+                    }
+                    spec = {
+                        managementPolicies = policies
+                        providerConfigRef = {kind = "ClusterProviderConfig", name = _pcr}
+                        readiness = readiness
+                        forProvider.manifest = manifest
+                    }
+                }
+            }
+            _all = ["*"]
+            _derived = {policy = "DeriveFromObject"}
+            # Database and DatabaseRole carry no Ready condition. The generation
+            # check keeps a stale `applied` from passing for a changed spec.
+            _applied = {
+                policy = "DeriveFromCelQuery"
+                celQuery = "has(object.status) && has(object.status.applied) && object.status.applied && has(object.status.observedGeneration) && object.status.observedGeneration == object.metadata.generation"
+            }
+
+            # --- credentials --------------------------------------------------
+            # Generated once in Vault and distributed by ESO, so no password is
+            # ever in an Object spec.
+            _connection = [
+                {key = "username", value = _db}
+                {key = "database", value = _db}
+                {key = "host", value = _host}
+                {key = "port", value = "5432"}
+            ]
+            _secretSet = lambda key: str, path: str, password: any -> any {
+                {
+                    apiVersion = "vault.stuttgart-things.com/v1alpha1"
+                    kind = "VaultSecretSet"
+                    metadata = {
+                        name = "{}-{}".format(_xr, key)
+                        namespace = _xrNs
+                        annotations = {"krm.kcl.dev/composition-resource-name" = key}
+                    }
+                    spec = {
+                        providerConfigRef = {kind = "ClusterProviderConfig", name = _vpc}
+                        mount = {path = _mount, type = "kv-v2", create = False}
+                        keepOnDelete = not _drop
+                        secrets = [{
+                            path = path
+                            deleteAllVersions = _drop
+                            data = [password] + _connection
+                        }]
+                    }
+                }
+            }
+            _credentials = _secretSet("credentials", _entry, {
+                key = "password"
+                generate = {length = 32, charset = "alphanumeric", regenerate = _rotate}
+            })
+            # The same password under the orderer's own path, which the ZITADEL
+            # login may read. It cannot be generated twice, so it is adopted
+            # from the entry above.
+            _ownerCredentials = _secretSet("owner-credentials", _ownerEntry, {
+                key = "password"
+                vaultRef = {mount = _mount, entry = _entry, key = "password", reread = _rotate}
+            })
+
+            _externalSecret = lambda key: str, name: str, ns: str, template: any -> any {
+                _object(key, {
+                    apiVersion = "external-secrets.io/v1"
+                    kind = "ExternalSecret"
+                    metadata = {name = name, namespace = ns}
+                    spec = {
+                        refreshInterval = "5m"
+                        secretStoreRef = {kind = "ClusterSecretStore", name = _secretStore}
+                        target = {
+                            name = name
+                            creationPolicy = "Owner"
+                            template = {engineVersion = "v2"} | template
+                        }
+                        dataFrom = [{extract.key = _entry}]
+                    }
+                }, _all, _derived)
+            }
+            _roleSecret = _externalSecret("role-secret", _obj, _pgNs, {
+                type = "kubernetes.io/basic-auth"
+                # CNPG re-applies the password when a labelled Secret changes.
+                metadata.labels = {"cnpg.io/reload" = "true"}
+                data = {username = "{{ .username }}", password = "{{ .password }}"}
+            })
+            _appNamespace = _object("app-namespace", {
+                apiVersion = "v1"
+                kind = "Namespace"
+                metadata.name = _appNs
+            }, ["Observe", "Create"], {policy = "SuccessfulCreate"})
+            _appCredentials = _externalSecret("app-secret", _appSecret, _appNs, {
+                data = {
+                    username = "{{ .username }}"
+                    password = "{{ .password }}"
+                    database = "{{ .database }}"
+                    host = "{{ .host }}"
+                    port = "{{ .port }}"
+                    uri = "postgresql://{{ .username }}:{{ .password }}@{{ .host }}:{{ .port }}/{{ .database }}?sslmode=require"
+                }
+            })
+
+            # --- role and database --------------------------------------------
+            _role = _object("role", {
+                apiVersion = "postgresql.cnpg.io/v1"
+                kind = "DatabaseRole"
+                metadata = {name = _obj, namespace = _pgNs}
+                spec = {
+                    cluster.name = _pg
+                    name = _db
+                    login = True
+                    superuser = False
+                    createdb = False
+                    createrole = False
+                    replication = False
+                    bypassrls = False
+                    inherit = True
+                    connectionLimit = _spec?.connectionLimit or 20
+                    databaseRoleReclaimPolicy = _reclaim
+                    passwordSecret.name = _obj
+                }
+            }, _all, _applied)
+            _database = _object("database", {
+                apiVersion = "postgresql.cnpg.io/v1"
+                kind = "Database"
+                metadata = {name = _obj, namespace = _pgNs}
+                spec = {
+                    cluster.name = _pg
+                    name = _db
+                    owner = _db
+                    ensure = "present"
+                    databaseReclaimPolicy = _reclaim
+                    if _spec?.extensions: extensions = [
+                        {name = e, ensure = "present"} for e in _spec.extensions
+                    ]
+                }
+            }, _all, _applied)
+
+            # DROP ROLE fails while the role owns the database, so the database
+            # goes first. Named refs, not selectors: a selector in `by` strands
+            # the Usage on delete.
+            _usage = {
+                apiVersion = "protection.crossplane.io/v1beta1"
+                kind = "Usage"
+                metadata = {
+                    name = "{}-database-uses-role".format(_xr)
+                    namespace = _xrNs
+                    annotations = {"krm.kcl.dev/composition-resource-name" = "database-uses-role"}
+                }
+                spec = {
+                    of = {
+                        apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                        kind = "Object"
+                        resourceRef.name = "{}-role".format(_xr)
+                    }
+                    by = {
+                        apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                        kind = "Object"
+                        resourceRef.name = "{}-database".format(_xr)
+                    }
+                    replayDeletion = True
+                    reason = "The role owns the database; DROP ROLE fails until it is gone."
+                }
+            }
+
+            # Read only, for the backup facts in the status.
+            _observeCluster = _object("postgres-cluster", {
+                apiVersion = "postgresql.cnpg.io/v1"
+                kind = "Cluster"
+                metadata = {name = _pg, namespace = _pgNs}
+            }, ["Observe"], _derived)
+
+            # --- status -------------------------------------------------------
+            _live = lambda k: str -> any {
+                _m = [
+                    v.Resource?.status?.atProvider?.manifest or {} for _, v in _ocds
+                    if v?.Resource?.spec?.forProvider?.manifest?.kind == k
+                ]
+                _m[0] if _m else {}
+            }
+            _liveCluster = _live("Cluster")
+            _liveRole = _live("DatabaseRole")
+            _liveDb = _live("Database")
+            _archiving = [
+                c.status for c in (_liveCluster?.status?.conditions or [])
+                if c?.type == "ContinuousArchiving"
+            ]
+            _retention = (_liveCluster?.metadata?.annotations or {})?["database.stuttgart-things.com/backup-retention"] or "unknown"
+            _message = _liveRole?.status?.message or _liveDb?.status?.message or ""
+
+            _status = {
+                apiVersion = oxr.apiVersion
+                kind = oxr.kind
+                metadata = {name = _xr, namespace = _xrNs}
+                status = {
+                    ready = (_liveRole?.status?.applied or False) and (_liveDb?.status?.applied or False)
+                    host = _host
+                    database = _db
+                    secretRef = "{}/{}".format(_appNs, _appSecret)
+                    if _ownerEntry: vaultPath = "{}/{}".format(_mount, _ownerEntry)
+                    message = _message
+                    backup = {
+                        retention = _retention
+                        archiving = "Disabled" if _retention == "none" else (_archiving[0] if _archiving else "Unknown")
+                    }
+                }
+            }
+
+            items = [
+                _credentials, _roleSecret, _appNamespace, _appCredentials
+                _role, _database, _usage, _observeCluster, _status
+            ] + ([_ownerCredentials] if _owner else [])
+
+    - step: automatically-detect-ready-composed-resources
+      functionRef:
+        name: function-auto-ready

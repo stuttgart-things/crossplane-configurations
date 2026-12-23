@@ -1,0 +1,44 @@
+---
+apiVersion: database.stuttgart-things.com/v1alpha1
+kind: PostgresCluster
+metadata:
+  name: shared-restored
+  namespace: default
+spec:
+  # Rebuild from another server's archive, every field set.
+  clusterName: apps-dev
+  kubernetesProviderConfigRef: apps-dev-kubernetes
+  name: shared
+  namespace: postgres-restore
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:18
+  storage:
+    size: 50Gi
+    storageClass: openebs-hostpath
+  resources:
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    limits:
+      memory: 2Gi
+  deletionPolicy: Delete
+  backup:
+    enabled: true
+    retention: 30d
+    schedule: "0 30 2 * * *"
+    serverName: shared-2
+  objectStore:
+    endpointURL: https://s3.example.com
+    destinationPath: s3://postgres-shared/
+    credentials:
+      secretStore: vault-minio-buckets
+      key: clusters/apps-dev/postgres-shared
+      accessKeyProperty: access_key
+      secretKeyProperty: secret_key
+    ca:
+      configMap: lab-ca
+      key: ca.crt
+  recovery:
+    sourceServerName: shared
+    recoveryTarget:
+      targetTime: "2026-12-23T08:00:00Z"

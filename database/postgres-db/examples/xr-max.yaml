@@ -1,0 +1,27 @@
+---
+apiVersion: database.stuttgart-things.com/v1alpha1
+kind: PostgresDB
+metadata:
+  name: team-orders
+  namespace: default
+spec:
+  clusterName: apps-dev
+  kubernetesProviderConfigRef: apps-dev-kubernetes
+  postgresCluster:
+    name: shared
+    namespace: postgres-shared
+  database: orders
+  connectionLimit: 50
+  extensions:
+    - pg_trgm
+    - uuid-ossp
+  owner: group:default/hill-valley
+  app:
+    namespace: orders
+    secretName: orders-db
+  deletionPolicy: Delete
+  vault:
+    mount: postgres
+    providerConfigRef: vault-cluster-secrets
+    secretStore: vault-postgres
+  rotatePassword: true

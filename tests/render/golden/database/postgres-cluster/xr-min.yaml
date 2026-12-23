@@ -1,0 +1,125 @@
+---
+apiVersion: database.stuttgart-things.com/v1alpha1
+kind: PostgresCluster
+metadata:
+  name: demo
+  namespace: default
+spec:
+  crossplane:
+    resourceRefs:
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo-cluster
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo-namespace
+status:
+  backup:
+    archiving: Disabled
+    enabled: false
+  conditions:
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: WatchCircuitClosed
+    status: "True"
+    type: Responsive
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: ReconcileSuccess
+    status: "True"
+    type: Synced
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    message: 'Unready resources: cluster, namespace'
+    reason: Creating
+    status: "False"
+    type: Ready
+  host: demo-rw.postgres-shared.svc
+  ready: false
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: cluster
+  labels:
+    crossplane.io/composite: demo
+  name: demo-cluster
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresCluster
+    name: demo
+    uid: 7aba5b9a-f8d8-5c0a-8480-2787a85c940d
+spec:
+  forProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        annotations:
+          database.stuttgart-things.com/backup-retention: none
+        name: demo
+        namespace: postgres-shared
+      spec:
+        bootstrap:
+          initdb:
+            database: app
+            encoding: UTF8
+            localeCType: C
+            localeCollate: C
+            owner: app
+        enableSuperuserAccess: false
+        imageName: ghcr.io/cloudnative-pg/postgresql:18
+        instances: 1
+        managed:
+          services:
+            disabledDefaultServices:
+            - ro
+        postgresql:
+          pg_hba:
+          - hostssl sameuser all all scram-sha-256
+          - host all all all reject
+        storage:
+          size: 5Gi
+  managementPolicies:
+  - Observe
+  - Create
+  - Update
+  - LateInitialize
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: DeriveFromObject
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: namespace
+  labels:
+    crossplane.io/composite: demo
+  name: demo-namespace
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresCluster
+    name: demo
+    uid: 7aba5b9a-f8d8-5c0a-8480-2787a85c940d
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: postgres-shared
+  managementPolicies:
+  - Observe
+  - Create
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate

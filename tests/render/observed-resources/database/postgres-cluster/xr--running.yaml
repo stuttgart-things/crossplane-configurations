@@ -1,0 +1,37 @@
+# The Cluster runs and archives: status.ready and backup.archiving follow it.
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: shared-cluster
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: cluster
+spec:
+  forProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: shared
+status:
+  atProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: shared
+        annotations:
+          database.stuttgart-things.com/backup-retention: 7d
+      status:
+        conditions:
+        - type: Ready
+          status: 'True'
+        - type: ContinuousArchiving
+          status: 'True'
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess

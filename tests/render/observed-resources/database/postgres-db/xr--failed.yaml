@@ -1,0 +1,64 @@
+# CNPG refused the database: its message must reach the orderer.
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: snack-voting-role
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: role
+spec:
+  forProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: DatabaseRole
+      metadata:
+        name: shared-snack-voting
+status:
+  atProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: DatabaseRole
+      metadata:
+        name: shared-snack-voting
+      status:
+        applied: true
+        observedGeneration: 1
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: snack-voting-database
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: database
+spec:
+  forProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Database
+      metadata:
+        name: shared-snack-voting
+status:
+  atProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Database
+      metadata:
+        name: shared-snack-voting
+      status:
+        applied: false
+        message: extension "foo" is not available
+  conditions:
+  - type: Ready
+    status: 'False'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess

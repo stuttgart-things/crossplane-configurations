@@ -1,0 +1,390 @@
+---
+apiVersion: database.stuttgart-things.com/v1alpha1
+kind: PostgresDB
+metadata:
+  name: demo-db
+  namespace: default
+spec:
+  crossplane:
+    resourceRefs:
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo-db-app-namespace
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo-db-app-secret
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo-db-database
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo-db-postgres-cluster
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo-db-role
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo-db-role-secret
+    - apiVersion: protection.crossplane.io/v1beta1
+      kind: Usage
+      name: demo-db-database-uses-role
+    - apiVersion: vault.stuttgart-things.com/v1alpha1
+      kind: VaultSecretSet
+      name: demo-db-credentials
+status:
+  backup:
+    archiving: Unknown
+    retention: unknown
+  conditions:
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: WatchCircuitClosed
+    status: "True"
+    type: Responsive
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: ReconcileSuccess
+    status: "True"
+    type: Synced
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    message: 'Unready resources: app-namespace, app-secret, credentials, and 5 more'
+    reason: Creating
+    status: "False"
+    type: Ready
+  database: demo
+  host: demo-rw.postgres-shared.svc
+  message: ""
+  ready: false
+  secretRef: demo/postgres-demo
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: app-namespace
+  labels:
+    crossplane.io/composite: demo-db
+  name: demo-db-app-namespace
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: demo-db
+    uid: b5ccd11b-c533-5723-9318-f364090171ca
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: demo
+  managementPolicies:
+  - Observe
+  - Create
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: app-secret
+  labels:
+    crossplane.io/composite: demo-db
+  name: demo-db-app-secret
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: demo-db
+    uid: b5ccd11b-c533-5723-9318-f364090171ca
+spec:
+  forProvider:
+    manifest:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: postgres-demo
+        namespace: demo
+      spec:
+        dataFrom:
+        - extract:
+            key: clusters/demo1/demo-demo
+        refreshInterval: 5m
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: vault-postgres
+        target:
+          creationPolicy: Owner
+          name: postgres-demo
+          template:
+            data:
+              database: '{{ .database }}'
+              host: '{{ .host }}'
+              password: '{{ .password }}'
+              port: '{{ .port }}'
+              uri: postgresql://{{ .username }}:{{ .password }}@{{ .host }}:{{ .port
+                }}/{{ .database }}?sslmode=require
+              username: '{{ .username }}'
+            engineVersion: v2
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: DeriveFromObject
+---
+apiVersion: vault.stuttgart-things.com/v1alpha1
+kind: VaultSecretSet
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: credentials
+  labels:
+    crossplane.io/composite: demo-db
+  name: demo-db-credentials
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: demo-db
+    uid: b5ccd11b-c533-5723-9318-f364090171ca
+spec:
+  keepOnDelete: true
+  mount:
+    create: false
+    path: postgres
+    type: kv-v2
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: vault-cluster-secrets
+  secrets:
+  - data:
+    - generate:
+        charset: alphanumeric
+        length: 32
+        regenerate: false
+      key: password
+    - key: username
+      value: demo
+    - key: database
+      value: demo
+    - key: host
+      value: demo-rw.postgres-shared.svc
+    - key: port
+      value: "5432"
+    deleteAllVersions: false
+    path: clusters/demo1/demo-demo
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: database
+  labels:
+    crossplane.io/composite: demo-db
+  name: demo-db-database
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: demo-db
+    uid: b5ccd11b-c533-5723-9318-f364090171ca
+spec:
+  forProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Database
+      metadata:
+        name: demo-demo
+        namespace: postgres-shared
+      spec:
+        cluster:
+          name: demo
+        databaseReclaimPolicy: retain
+        ensure: present
+        name: demo
+        owner: demo
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    celQuery: has(object.status) && has(object.status.applied) && object.status.applied
+      && has(object.status.observedGeneration) && object.status.observedGeneration
+      == object.metadata.generation
+    policy: DeriveFromCelQuery
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: Usage
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: database-uses-role
+  labels:
+    crossplane.io/composite: demo-db
+  name: demo-db-database-uses-role
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: demo-db
+    uid: b5ccd11b-c533-5723-9318-f364090171ca
+spec:
+  by:
+    apiVersion: kubernetes.m.crossplane.io/v1alpha1
+    kind: Object
+    resourceRef:
+      name: demo-db-database
+  of:
+    apiVersion: kubernetes.m.crossplane.io/v1alpha1
+    kind: Object
+    resourceRef:
+      name: demo-db-role
+  reason: The role owns the database; DROP ROLE fails until it is gone.
+  replayDeletion: true
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: postgres-cluster
+  labels:
+    crossplane.io/composite: demo-db
+  name: demo-db-postgres-cluster
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: demo-db
+    uid: b5ccd11b-c533-5723-9318-f364090171ca
+spec:
+  forProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: demo
+        namespace: postgres-shared
+  managementPolicies:
+  - Observe
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: DeriveFromObject
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: role
+  labels:
+    crossplane.io/composite: demo-db
+  name: demo-db-role
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: demo-db
+    uid: b5ccd11b-c533-5723-9318-f364090171ca
+spec:
+  forProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: DatabaseRole
+      metadata:
+        name: demo-demo
+        namespace: postgres-shared
+      spec:
+        bypassrls: false
+        cluster:
+          name: demo
+        connectionLimit: 20
+        createdb: false
+        createrole: false
+        databaseRoleReclaimPolicy: retain
+        inherit: true
+        login: true
+        name: demo
+        passwordSecret:
+          name: demo-demo
+        replication: false
+        superuser: false
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    celQuery: has(object.status) && has(object.status.applied) && object.status.applied
+      && has(object.status.observedGeneration) && object.status.observedGeneration
+      == object.metadata.generation
+    policy: DeriveFromCelQuery
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: role-secret
+  labels:
+    crossplane.io/composite: demo-db
+  name: demo-db-role-secret
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: demo-db
+    uid: b5ccd11b-c533-5723-9318-f364090171ca
+spec:
+  forProvider:
+    manifest:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: demo-demo
+        namespace: postgres-shared
+      spec:
+        dataFrom:
+        - extract:
+            key: clusters/demo1/demo-demo
+        refreshInterval: 5m
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: vault-postgres
+        target:
+          creationPolicy: Owner
+          name: demo-demo
+          template:
+            data:
+              password: '{{ .password }}'
+              username: '{{ .username }}'
+            engineVersion: v2
+            metadata:
+              labels:
+                cnpg.io/reload: "true"
+            type: kubernetes.io/basic-auth
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: DeriveFromObject

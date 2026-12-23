@@ -1,0 +1,305 @@
+---
+apiVersion: database.stuttgart-things.com/v1alpha1
+kind: PostgresCluster
+metadata:
+  name: shared
+  namespace: default
+spec:
+  crossplane:
+    resourceRefs:
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: shared-backup-credentials
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: shared-cluster
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: shared-namespace
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: shared-object-store
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: shared-scheduled-backup
+status:
+  backup:
+    archiving: Unknown
+    enabled: true
+    retention: 7d
+  conditions:
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: WatchCircuitClosed
+    status: "True"
+    type: Responsive
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: ReconcileSuccess
+    status: "True"
+    type: Synced
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    message: 'Unready resources: backup-credentials, cluster, namespace, and 2 more'
+    reason: Creating
+    status: "False"
+    type: Ready
+  host: shared-rw.postgres-shared.svc
+  ready: false
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: backup-credentials
+  labels:
+    crossplane.io/composite: shared
+  name: shared-backup-credentials
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresCluster
+    name: shared
+    uid: 168f2224-42bd-594a-8c90-24a89aece571
+spec:
+  forProvider:
+    manifest:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: shared-backup
+        namespace: postgres-shared
+      spec:
+        data:
+        - remoteRef:
+            key: clusters/apps-dev/postgres-shared
+            property: AWS_ACCESS_KEY_ID
+          secretKey: access_key
+        - remoteRef:
+            key: clusters/apps-dev/postgres-shared
+            property: AWS_SECRET_ACCESS_KEY
+          secretKey: secret_key
+        refreshInterval: 1h
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: vault-minio-buckets
+        target:
+          creationPolicy: Owner
+          name: shared-backup
+          template:
+            data:
+              ACCESS_KEY_ID: '{{ .access_key }}'
+              ACCESS_SECRET_KEY: '{{ .secret_key }}'
+            engineVersion: v2
+            templateFrom:
+            - configMap:
+                items:
+                - key: trust-bundle.pem
+                  templateAs: Values
+                name: cluster-trust-bundle
+              target: Data
+  managementPolicies:
+  - Observe
+  - Create
+  - Update
+  - LateInitialize
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: apps-dev-kubernetes
+  readiness:
+    policy: DeriveFromObject
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: cluster
+  labels:
+    crossplane.io/composite: shared
+  name: shared-cluster
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresCluster
+    name: shared
+    uid: 168f2224-42bd-594a-8c90-24a89aece571
+spec:
+  forProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        annotations:
+          database.stuttgart-things.com/backup-retention: 7d
+        name: shared
+        namespace: postgres-shared
+      spec:
+        bootstrap:
+          initdb:
+            database: app
+            encoding: UTF8
+            localeCType: C
+            localeCollate: C
+            owner: app
+        enableSuperuserAccess: false
+        imageName: ghcr.io/cloudnative-pg/postgresql:18
+        instances: 1
+        managed:
+          services:
+            disabledDefaultServices:
+            - ro
+        plugins:
+        - enabled: true
+          isWALArchiver: true
+          name: barman-cloud.cloudnative-pg.io
+          parameters:
+            barmanObjectName: shared
+            serverName: shared
+        postgresql:
+          pg_hba:
+          - hostssl sameuser all all scram-sha-256
+          - host all all all reject
+        storage:
+          size: 20Gi
+          storageClass: openebs-hostpath
+  managementPolicies:
+  - Observe
+  - Create
+  - Update
+  - LateInitialize
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: apps-dev-kubernetes
+  readiness:
+    policy: DeriveFromObject
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: namespace
+  labels:
+    crossplane.io/composite: shared
+  name: shared-namespace
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresCluster
+    name: shared
+    uid: 168f2224-42bd-594a-8c90-24a89aece571
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: postgres-shared
+  managementPolicies:
+  - Observe
+  - Create
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: apps-dev-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: object-store
+  labels:
+    crossplane.io/composite: shared
+  name: shared-object-store
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresCluster
+    name: shared
+    uid: 168f2224-42bd-594a-8c90-24a89aece571
+spec:
+  forProvider:
+    manifest:
+      apiVersion: barmancloud.cnpg.io/v1
+      kind: ObjectStore
+      metadata:
+        name: shared
+        namespace: postgres-shared
+      spec:
+        configuration:
+          data:
+            compression: gzip
+          destinationPath: s3://postgres-shared/
+          endpointCA:
+            key: trust-bundle.pem
+            name: shared-backup
+          endpointURL: https://s3.example.com
+          s3Credentials:
+            accessKeyId:
+              key: ACCESS_KEY_ID
+              name: shared-backup
+            secretAccessKey:
+              key: ACCESS_SECRET_KEY
+              name: shared-backup
+          wal:
+            compression: gzip
+        retentionPolicy: 7d
+  managementPolicies:
+  - Observe
+  - Create
+  - Update
+  - LateInitialize
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: apps-dev-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: scheduled-backup
+  labels:
+    crossplane.io/composite: shared
+  name: shared-scheduled-backup
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresCluster
+    name: shared
+    uid: 168f2224-42bd-594a-8c90-24a89aece571
+spec:
+  forProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: ScheduledBackup
+      metadata:
+        name: shared-scheduled
+        namespace: postgres-shared
+      spec:
+        backupOwnerReference: self
+        cluster:
+          name: shared
+        immediate: false
+        method: plugin
+        pluginConfiguration:
+          name: barman-cloud.cloudnative-pg.io
+        schedule: 0 0 3 * * *
+  managementPolicies:
+  - Observe
+  - Create
+  - Update
+  - LateInitialize
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: apps-dev-kubernetes
+  readiness:
+    policy: SuccessfulCreate

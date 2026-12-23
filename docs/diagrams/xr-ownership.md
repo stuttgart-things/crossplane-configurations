@@ -36,6 +36,9 @@ graph LR
     n_packer_build["packer-build<br/><i>PackerBuild</i>"]
     n_packer_release["packer-release<br/><i>PackerRelease</i>"]
   end
+  subgraph database
+    n_postgres_db["postgres-db<br/><i>PostgresDB</i>"]
+  end
   subgraph k8s
     n_cloud_config["cloud-config<br/><i>CloudInit</i>"]
     n_volume_claim["volume-claim<br/><i>VolumeClaim</i>"]
@@ -81,6 +84,7 @@ graph LR
   n_platform --> n_vault_auth
   n_platform --> n_vault_k8s_auth
   n_platform --> n_vault_pki_secrets
+  n_postgres_db --> n_vault_secrets
   n_proxmoxvm --> n_ansible_run
   n_rancher_cluster --> n_vault_auth
   n_virtual_machine --> n_harvester_vm
@@ -94,9 +98,9 @@ graph LR
   n_vspherevm --> n_ansible_run
 ```
 
-Not in the graph (11): `argocd-cluster`, `capability`, `cilium`, `cluster-backup`, `github-arc-controller`, `github-runner-set`, `minio`, `namespace`, `scheduled-run`, `tofu-run`, `vault-config` — neither depends on a Configuration of this repo nor is depended on by one.
+Not in the graph (12): `argocd-cluster`, `capability`, `cilium`, `cluster-backup`, `github-arc-controller`, `github-runner-set`, `minio`, `namespace`, `postgres-cluster`, `scheduled-run`, `tofu-run`, `vault-config` — neither depends on a Configuration of this repo nor is depended on by one.
 
-Entry points (nothing in this repo depends on them): `cluster`, `packer-release`, `virtual-machine`, `vm-batch`.
+Entry points (nothing in this repo depends on them): `cluster`, `packer-release`, `postgres-db`, `virtual-machine`, `vm-batch`.
 
 ## What each one is
 
@@ -124,6 +128,8 @@ Entry points (nothing in this repo depends on them): `cluster`, `packer-release`
 | cicd | [packer-release](../../cicd/packer-release/) | `PackerRelease` | `resources.stuttgart-things.com` | Namespaced | v0.7.0 | `packer-build`, `vm-provision` |
 | cicd | [scheduled-run](../../cicd/scheduled-run/) | `ScheduledRun` | `resources.stuttgart-things.com` | Namespaced | v0.2.0 | — |
 | cicd | [tofu-run](../../cicd/tofu-run/) | `TofuRun` | `resources.stuttgart-things.com` | Namespaced | v0.1.0 | — |
+| database | [postgres-cluster](../../database/postgres-cluster/) | `PostgresCluster` | `database.stuttgart-things.com` | Namespaced | v0.1.0 | — |
+| database | [postgres-db](../../database/postgres-db/) | `PostgresDB` | `database.stuttgart-things.com` | Namespaced | v0.1.0 | `vault-secrets` |
 | k8s | [cloud-config](../../k8s/cloud-config/) | `CloudInit` | `resources.stuttgart-things.com` | Namespaced | v0.5.5 | — |
 | k8s | [namespace](../../k8s/namespace/) | `ManagedNamespace` | `resources.stuttgart-things.com` | Namespaced | v0.1.2 | — |
 | k8s | [volume-claim](../../k8s/volume-claim/) | `VolumeClaim` | `resources.stuttgart-things.com` | Namespaced | v0.1.0 | — |
@@ -172,6 +178,8 @@ diagrams can see.
 | `packer-release` | environment-configs → kcl → kcl → auto-ready | inline |
 | `scheduled-run` | environment-configs → kcl → kcl → auto-ready | inline |
 | `tofu-run` | environment-configs → kcl → kcl → auto-ready | `oci://ghcr.io/stuttgart-things/kcl-tofu-pr?tag=0.1.0` |
+| `postgres-cluster` | kcl → auto-ready | inline |
+| `postgres-db` | kcl → auto-ready | inline |
 | `cloud-config` | go-templating → auto-ready | inline |
 | `namespace` | go-templating → auto-ready | inline |
 | `volume-claim` | go-templating → auto-ready | inline |
@@ -216,6 +224,8 @@ diagrams can see.
 | `packer-release` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-environment-configs`<br/>`xpkg.crossplane.io/crossplane-contrib/function-kcl`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
 | `scheduled-run` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-environment-configs`<br/>`xpkg.crossplane.io/crossplane-contrib/function-kcl`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
 | `tofu-run` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-environment-configs`<br/>`xpkg.crossplane.io/crossplane-contrib/function-kcl`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
+| `postgres-cluster` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-kcl`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
+| `postgres-db` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-kcl`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
 | `cloud-config` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-go-templating`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
 | `namespace` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-go-templating`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
 | `volume-claim` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-go-templating`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
@@ -236,7 +246,7 @@ diagrams can see.
 
 ## What this deliberately does not show
 
-**Which managed resources an XR composes.** 13 of 39 Configurations delegate their Composition body to a KCL
+**Which managed resources an XR composes.** 13 of 41 Configurations delegate their Composition body to a KCL
 module (see the table above), so their children are not in this repo at
 all. For the rest the body is inline, but reading kinds out of it means
 pattern-matching a template — and the first draft of this generator did
