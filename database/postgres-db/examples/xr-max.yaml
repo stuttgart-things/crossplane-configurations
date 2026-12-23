@@ -18,10 +18,10 @@ spec:
   owner: group:default/hill-valley
   app:
     namespace: orders
-    secretName: orders-db
+    secretName: orders-db # pragma: allowlist secret
   deletionPolicy: Delete
   vault:
     mount: postgres
     providerConfigRef: vault-cluster-secrets
-    secretStore: vault-postgres
+    secretStore: vault-postgres # pragma: allowlist secret
   rotatePassword: true

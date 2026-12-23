@@ -16,5 +16,5 @@ spec:
     endpointURL: https://s3.example.com
     destinationPath: s3://postgres-shared/
     credentials:
-      secretStore: vault-minio-buckets
+      secretStore: vault-minio-buckets # pragma: allowlist secret
       key: clusters/apps-dev/postgres-shared

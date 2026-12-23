@@ -31,10 +31,10 @@ spec:
     endpointURL: https://s3.example.com
     destinationPath: s3://postgres-shared/
     credentials:
-      secretStore: vault-minio-buckets
+      secretStore: vault-minio-buckets # pragma: allowlist secret
       key: clusters/apps-dev/postgres-shared
       accessKeyProperty: access_key
-      secretKeyProperty: secret_key
+      secretKeyProperty: secret_key # pragma: allowlist secret
     ca:
       configMap: lab-ca
       key: ca.crt
