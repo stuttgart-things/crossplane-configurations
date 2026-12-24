@@ -1,0 +1,14 @@
+---
+apiVersion: database.stuttgart-things.com/v1alpha1
+kind: PostgresDB
+metadata:
+  name: snack-voting
+  namespace: default
+spec:
+  clusterName: apps-dev
+  postgresCluster:
+    name: shared
+  database: snack_voting
+  owner: user:default/jdoe
+  app:
+    namespace: snack-voting

@@ -1,0 +1,20 @@
+---
+apiVersion: database.stuttgart-things.com/v1alpha1
+kind: PostgresCluster
+metadata:
+  name: shared
+  namespace: default
+spec:
+  clusterName: apps-dev
+  storage:
+    size: 20Gi
+    storageClass: openebs-hostpath
+  backup:
+    enabled: true
+    retention: 7d
+  objectStore:
+    endpointURL: https://s3.example.com
+    destinationPath: s3://postgres-shared/
+    credentials:
+      secretStore: vault-minio-buckets # pragma: allowlist secret
+      key: clusters/apps-dev/postgres-shared

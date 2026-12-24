@@ -1,0 +1,276 @@
+---
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: postgres-cluster
+  labels:
+    crossplane.io/xrd: postgresclusters.database.stuttgart-things.com
+spec:
+  compositeTypeRef:
+    apiVersion: database.stuttgart-things.com/v1alpha1
+    kind: PostgresCluster
+  mode: Pipeline
+  pipeline:
+    - step: render
+      functionRef:
+        name: function-kcl
+      input:
+        apiVersion: krm.kcl.dev/v1alpha1
+        kind: KCLInput
+        metadata:
+          name: postgres-cluster
+        spec:
+          source: | # pragma: allowlist secret
+            oxr = option("params").oxr
+            _ocds = option("params")?.ocds or {}
+
+            _xr = oxr.metadata.name
+            _xrNs = oxr.metadata?.namespace or "crossplane-system"
+            _spec = oxr.spec
+
+            # XRD defaults are repeated here: `crossplane render` applies none.
+            _name = _spec?.name or _xr
+            _ns = _spec?.namespace or "postgres-shared"
+            _pcr = _spec?.kubernetesProviderConfigRef or "{}-kubernetes".format(_spec.clusterName)
+            _instances = _spec?.instances or 1
+            _image = _spec?.imageName or "ghcr.io/cloudnative-pg/postgresql:18"
+            _orphan = (_spec?.deletionPolicy or "Orphan") == "Orphan"
+
+            _backup = _spec?.backup or {}
+            # `in`, not `or`: an explicit false must stay false.
+            _backupOn = _backup.enabled if "enabled" in _backup else True
+            _retention = _backup?.retention or "7d"
+            _schedule = _backup?.schedule or "0 0 3 * * *"
+            _serverName = _backup?.serverName or _name
+
+            _recovery = _spec?.recovery or {}
+            _recoveryOn = "recovery" in _spec
+            _source = _recovery?.sourceServerName or ""
+
+            _store = _spec?.objectStore or {}
+            _storeOn = _backupOn or _recoveryOn
+            _creds = _store?.credentials or {}
+            _ca = _store?.ca or {}
+            _caKey = _ca?.key or "trust-bundle.pem"
+            _s3Secret = "{}-backup".format(_name)
+
+            assert not _storeOn or "objectStore" in _spec, "backup or recovery needs spec.objectStore"
+            # The plugin refuses a non-empty archive: the restored Cluster would
+            # come up healthy and never back itself up.
+            assert not (_backupOn and _recoveryOn) or _serverName != _source, \
+                "backup.serverName must differ from recovery.sourceServerName"
+
+            _plugin = "barman-cloud.cloudnative-pg.io"
+            _keep = ["Observe", "Create", "Update", "LateInitialize"]
+
+            _object = lambda key: str, manifest: any, policies: any, readiness: any -> any {
+                {
+                    apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                    kind = "Object"
+                    metadata = {
+                        name = "{}-{}".format(_xr, key)
+                        namespace = _xrNs
+                        annotations = {"krm.kcl.dev/composition-resource-name" = key}
+                    }
+                    spec = {
+                        managementPolicies = policies
+                        providerConfigRef = {kind = "ClusterProviderConfig", name = _pcr}
+                        readiness = readiness
+                        forProvider.manifest = manifest
+                    }
+                }
+            }
+            _created = {policy = "SuccessfulCreate"}
+            _derived = {policy = "DeriveFromObject"}
+            _dataPolicies = _keep if _orphan else ["*"]
+
+            _namespace = _object("namespace", {
+                apiVersion = "v1"
+                kind = "Namespace"
+                metadata.name = _ns
+            }, ["Observe", "Create"], _created)
+
+            # Key pair and CA in one Secret: endpointCA must name a Secret, the
+            # trust bundle is a ConfigMap. ESO copies it in and follows it.
+            _s3 = _object("backup-credentials", {
+                apiVersion = "external-secrets.io/v1"
+                kind = "ExternalSecret"
+                metadata = {name = _s3Secret, namespace = _ns}
+                spec = {
+                    refreshInterval = "1h"
+                    secretStoreRef = {kind = "ClusterSecretStore", name = _creds?.secretStore}
+                    target = {
+                        name = _s3Secret
+                        creationPolicy = "Owner"
+                        template = {
+                            engineVersion = "v2"
+                            data = {
+                                ACCESS_KEY_ID = "{{ .access_key }}"
+                                ACCESS_SECRET_KEY = "{{ .secret_key }}"
+                            }
+                            templateFrom = [{
+                                target = "Data"
+                                configMap = {
+                                    name = _ca?.configMap or "cluster-trust-bundle"
+                                    items = [{key = _caKey, templateAs = "Values"}]
+                                }
+                            }]
+                        }
+                    }
+                    data = [
+                        {
+                            secretKey = "access_key"
+                            remoteRef = {key = _creds?.key, property = _creds?.accessKeyProperty or "AWS_ACCESS_KEY_ID"}
+                        }
+                        {
+                            secretKey = "secret_key"
+                            remoteRef = {key = _creds?.key, property = _creds?.secretKeyProperty or "AWS_SECRET_ACCESS_KEY"}
+                        }
+                    ]
+                }
+            }, _dataPolicies, _derived)
+
+            _s3Config = {
+                destinationPath = _store?.destinationPath
+                endpointURL = _store?.endpointURL
+                endpointCA = {name = _s3Secret, key = _caKey}
+                s3Credentials = {
+                    accessKeyId = {name = _s3Secret, key = "ACCESS_KEY_ID"}
+                    secretAccessKey = {name = _s3Secret, key = "ACCESS_SECRET_KEY"}
+                }
+                wal.compression = "gzip"
+                data.compression = "gzip"
+            }
+
+            _archive = _object("object-store", {
+                apiVersion = "barmancloud.cnpg.io/v1"
+                kind = "ObjectStore"
+                metadata = {name = _name, namespace = _ns}
+                spec = {
+                    retentionPolicy = _retention
+                    configuration = _s3Config
+                }
+            }, _dataPolicies, _created)
+
+            # A store of its own for the source, without retention: nothing in
+            # this Cluster can then expire or write the server it came from.
+            _origin = _object("object-store-origin", {
+                apiVersion = "barmancloud.cnpg.io/v1"
+                kind = "ObjectStore"
+                metadata = {name = "{}-origin".format(_name), namespace = _ns}
+                spec.configuration = _s3Config
+            }, _dataPolicies, _created)
+
+            _cluster = _object("cluster", {
+                apiVersion = "postgresql.cnpg.io/v1"
+                kind = "Cluster"
+                metadata = {
+                    name = _name
+                    namespace = _ns
+                    # Read back by PostgresDB, which shows it to the orderer.
+                    annotations = {
+                        "database.stuttgart-things.com/backup-retention" = _retention if _backupOn else "none"
+                    }
+                }
+                spec = {
+                    instances = _instances
+                    imageName = _image
+                    enableSuperuserAccess = False
+                    storage = {
+                        size = _spec.storage.size
+                        if _spec.storage?.storageClass: storageClass = _spec.storage.storageClass
+                    }
+                    if _spec?.resources: resources = _spec.resources
+                    # THE isolation between ordered databases. PostgreSQL grants
+                    # CONNECT on every database to PUBLIC, and CNPG's Database CR
+                    # cannot revoke it. `sameuser` admits a role only to the
+                    # database of its own name; reject closes CNPG's trailing
+                    # `host all all all`. First match wins, and CNPG's own
+                    # replication and pooler rules come before these.
+                    postgresql.pg_hba = [
+                        "hostssl sameuser all all scram-sha-256"
+                        "host all all all reject"
+                    ]
+                    if _backupOn: plugins = [{
+                        name = _plugin
+                        enabled = True
+                        isWALArchiver = True
+                        parameters = {barmanObjectName = _name, serverName = _serverName}
+                    }]
+                    if _recoveryOn: bootstrap.recovery = {
+                        source = "origin"
+                        database = "app"
+                        owner = "app"
+                        if _recovery?.recoveryTarget: recoveryTarget = _recovery.recoveryTarget
+                    }
+                    if not _recoveryOn: bootstrap.initdb = {
+                        database = "app"
+                        owner = "app"
+                        encoding = "UTF8"
+                        localeCollate = "C"
+                        localeCType = "C"
+                    }
+                    if _recoveryOn: externalClusters = [{
+                        name = "origin"
+                        plugin = {
+                            name = _plugin
+                            enabled = True
+                            isWALArchiver = False
+                            parameters = {
+                                barmanObjectName = "{}-origin".format(_name)
+                                serverName = _source
+                            }
+                        }
+                    }]
+                    # One instance has no replica, so -ro never gets an endpoint.
+                    if _instances == 1: managed.services.disabledDefaultServices = ["ro"]
+                }
+            }, _dataPolicies, _derived)
+
+            _scheduled = _object("scheduled-backup", {
+                apiVersion = "postgresql.cnpg.io/v1"
+                kind = "ScheduledBackup"
+                metadata = {name = "{}-scheduled".format(_name), namespace = _ns}
+                spec = {
+                    schedule = _schedule
+                    immediate = False
+                    backupOwnerReference = "self"
+                    cluster.name = _name
+                    method = "plugin"
+                    pluginConfiguration.name = _plugin
+                }
+            }, _dataPolicies, _created)
+
+            # --- status -----------------------------------------------------
+            _live = [
+                v.Resource?.status?.atProvider?.manifest for _, v in _ocds
+                if v?.Resource?.spec?.forProvider?.manifest?.kind == "Cluster"
+            ]
+            _conds = (_live[0]?.status?.conditions or []) if _live and _live[0] else []
+            _cond = lambda t: str -> str {
+                _m = [c.status for c in _conds if c?.type == t]
+                _m[0] if _m else "Unknown"
+            }
+            _status = {
+                apiVersion = oxr.apiVersion
+                kind = oxr.kind
+                metadata = {name = _xr, namespace = _xrNs}
+                status = {
+                    ready = _cond("Ready") == "True"
+                    host = "{}-rw.{}.svc".format(_name, _ns)
+                    backup = {
+                        enabled = _backupOn
+                        if _backupOn: retention = _retention
+                        archiving = _cond("ContinuousArchiving") if _backupOn else "Disabled"
+                    }
+                }
+            }
+
+            items = [_namespace, _cluster, _status] \
+                + ([_s3] if _storeOn else []) \
+                + ([_archive, _scheduled] if _backupOn else []) \
+                + ([_origin] if _recoveryOn else [])
+
+    - step: automatically-detect-ready-composed-resources
+      functionRef:
+        name: function-auto-ready

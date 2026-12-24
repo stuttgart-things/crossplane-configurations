@@ -78,6 +78,9 @@ spec:
                   - VsphereVM
                   - XIPReservation
                   - XVirtualMachine
+                  # database.stuttgart-things.com
+                  - PostgresCluster
+                  - PostgresDB
                   # config.stuttgart-things.com
                   - ArgocdCluster
                   - Capability

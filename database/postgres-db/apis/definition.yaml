@@ -1,0 +1,164 @@
+---
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: postgresdbs.database.stuttgart-things.com
+spec:
+  group: database.stuttgart-things.com
+  scope: Namespaced
+  defaultCompositeDeletePolicy: Foreground
+  names:
+    kind: PostgresDB
+    plural: postgresdbs
+    singular: postgresdb
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      additionalPrinterColumns:
+        - name: Database
+          type: string
+          jsonPath: .spec.database
+        - name: Cluster
+          type: string
+          jsonPath: .spec.clusterName
+        - name: Retention
+          type: string
+          jsonPath: .status.backup.retention
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required:
+                - clusterName
+                - postgresCluster
+                - database
+                - app
+              properties:
+                clusterName:
+                  type: string
+                  minLength: 1
+                  description: Kubernetes cluster the shared CNPG Cluster and the app run on.
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: clusterName is immutable
+                kubernetesProviderConfigRef:
+                  type: string
+                  description: provider-kubernetes ClusterProviderConfig. Defaults to {clusterName}-kubernetes.
+                postgresCluster:
+                  type: object
+                  description: The shared CNPG Cluster, usually from a PostgresCluster XR.
+                  required:
+                    - name
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: postgresCluster is immutable
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
+                    namespace:
+                      type: string
+                      default: postgres-shared
+                database:
+                  type: string
+                  maxLength: 40
+                  pattern: "^[a-z][a-z0-9_]*$"
+                  description: >-
+                    Name of the database AND of its owner role. They are the same
+                    on purpose: the shared cluster admits a role only to the
+                    database of its own name (pg_hba sameuser).
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: database is immutable
+                    - rule: "!(self in ['app', 'postgres', 'template0', 'template1', 'streaming_replica', 'all', 'sameuser', 'samerole', 'samegroup', 'replication', 'public', 'none'])"
+                      message: this name is reserved
+                    - rule: "!self.startsWith('pg_') && !self.startsWith('cnpg_')"
+                      message: names starting with pg_ or cnpg_ are reserved
+                connectionLimit:
+                  type: integer
+                  minimum: 1
+                  default: 20
+                  description: Concurrent connections of the role. The instance is shared.
+                extensions:
+                  type: array
+                  description: Extensions to create. The operand image must ship them.
+                  x-kubernetes-list-type: set
+                  items:
+                    type: string
+                    minLength: 1
+                app:
+                  type: object
+                  description: Where the app reads its credentials.
+                  required:
+                    - namespace
+                  properties:
+                    namespace:
+                      type: string
+                      minLength: 1
+                      description: Created if missing, never deleted.
+                    secretName:
+                      type: string
+                      description: Defaults to postgres-<database>, underscores as dashes.
+                owner:
+                  type: string
+                  pattern: "^(user|group):default/[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+                  description: >-
+                    Backstage ref of the orderer. Set, the credentials are also
+                    written to users/<name>/ or groups/<team>/ in Vault, readable
+                    after a ZITADEL login.
+                deletionPolicy:
+                  type: string
+                  enum:
+                    - Orphan
+                    - Delete
+                  default: Orphan
+                  description: Delete drops the database and its role with the XR.
+                vault:
+                  type: object
+                  default: {}
+                  properties:
+                    mount:
+                      type: string
+                      default: postgres
+                    providerConfigRef:
+                      type: string
+                      default: vault-cluster-secrets
+                      description: provider-vault ClusterProviderConfig that may write the entries.
+                    secretStore:
+                      type: string
+                      default: vault-postgres
+                      description: ClusterSecretStore on the target cluster that reads them.
+                rotatePassword:
+                  type: boolean
+                  default: false
+                  description: >-
+                    Allows a new password once the generated Secrets are deleted.
+                    See the README; unset it afterwards.
+            status:
+              type: object
+              properties:
+                ready:
+                  type: boolean
+                host:
+                  type: string
+                database:
+                  type: string
+                secretRef:
+                  type: string
+                  description: namespace/name of the app Secret on the target cluster.
+                vaultPath:
+                  type: string
+                  description: Where the orderer reads the credentials.
+                message:
+                  type: string
+                  description: Error CNPG reports for the database or the role.
+                backup:
+                  type: object
+                  properties:
+                    retention:
+                      type: string
+                    archiving:
+                      type: string

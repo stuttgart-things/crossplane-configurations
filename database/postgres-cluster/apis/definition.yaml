@@ -1,0 +1,191 @@
+---
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: postgresclusters.database.stuttgart-things.com
+spec:
+  group: database.stuttgart-things.com
+  scope: Namespaced
+  defaultCompositeDeletePolicy: Foreground
+  names:
+    kind: PostgresCluster
+    plural: postgresclusters
+    singular: postgrescluster
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      additionalPrinterColumns:
+        - name: Cluster
+          type: string
+          jsonPath: .spec.clusterName
+        - name: Archiving
+          type: string
+          jsonPath: .status.backup.archiving
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required:
+                - clusterName
+                - storage
+              properties:
+                clusterName:
+                  type: string
+                  minLength: 1
+                  description: Kubernetes cluster the CNPG Cluster runs on.
+                kubernetesProviderConfigRef:
+                  type: string
+                  description: provider-kubernetes ClusterProviderConfig. Defaults to {clusterName}-kubernetes.
+                name:
+                  type: string
+                  maxLength: 50
+                  pattern: "^[a-z]([-a-z0-9]*[a-z0-9])?$"
+                  description: Name of the CNPG Cluster. Defaults to the XR name.
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: name is immutable
+                namespace:
+                  type: string
+                  default: postgres-shared
+                  description: Namespace on the target cluster. Created if missing, never deleted.
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: namespace is immutable
+                instances:
+                  type: integer
+                  minimum: 1
+                  default: 1
+                imageName:
+                  type: string
+                  default: ghcr.io/cloudnative-pg/postgresql:18
+                storage:
+                  type: object
+                  required:
+                    - size
+                  properties:
+                    size:
+                      type: string
+                    storageClass:
+                      type: string
+                      description: Name it on clusters with two default StorageClasses.
+                resources:
+                  type: object
+                  description: Kubernetes requests/limits of the Postgres pods.
+                  x-kubernetes-preserve-unknown-fields: true
+                deletionPolicy:
+                  type: string
+                  enum:
+                    - Orphan
+                    - Delete
+                  default: Orphan
+                  description: >-
+                    What deleting the XR does to the CNPG Cluster. Delete also
+                    removes its volumes, and with them every database in it.
+                backup:
+                  type: object
+                  default: {}
+                  description: >-
+                    WAL archiving and scheduled base backups through the Barman
+                    Cloud plugin. Always covers the whole instance.
+                  properties:
+                    enabled:
+                      type: boolean
+                      default: true
+                      description: Switch off only for short-lived dev and demo clusters.
+                    retention:
+                      type: string
+                      pattern: "^[1-9][0-9]*[dwm]$"
+                      default: 7d
+                    schedule:
+                      type: string
+                      default: "0 0 3 * * *"
+                      description: CNPG cron format with SIX fields, seconds first.
+                    serverName:
+                      type: string
+                      description: >-
+                        Directory in the bucket this cluster archives into.
+                        Defaults to the CNPG Cluster name. After a recovery it
+                        must differ from recovery.sourceServerName.
+                objectStore:
+                  type: object
+                  description: S3 target. Required for backup and for recovery.
+                  required:
+                    - endpointURL
+                    - destinationPath
+                    - credentials
+                  properties:
+                    endpointURL:
+                      type: string
+                      pattern: "^https://"
+                    destinationPath:
+                      type: string
+                      pattern: "^s3://"
+                    credentials:
+                      type: object
+                      required:
+                        - secretStore
+                        - key
+                      properties:
+                        secretStore:
+                          type: string
+                          description: ClusterSecretStore on the target cluster.
+                        key:
+                          type: string
+                          description: Entry in that store.
+                        accessKeyProperty:
+                          type: string
+                          default: AWS_ACCESS_KEY_ID
+                        secretKeyProperty:
+                          type: string
+                          default: AWS_SECRET_ACCESS_KEY
+                    ca:
+                      type: object
+                      default: {}
+                      description: ConfigMap with the CA of the endpoint, in the Cluster's namespace.
+                      properties:
+                        configMap:
+                          type: string
+                          default: cluster-trust-bundle
+                        key:
+                          type: string
+                          default: trust-bundle.pem
+                recovery:
+                  type: object
+                  description: >-
+                    Create the Cluster from another server's backups. Read only
+                    at creation; it changes nothing on a running Cluster.
+                  required:
+                    - sourceServerName
+                  properties:
+                    sourceServerName:
+                      type: string
+                      minLength: 1
+                    recoveryTarget:
+                      type: object
+                      description: CNPG recoveryTarget. Empty replays to the end of the archive.
+                      x-kubernetes-preserve-unknown-fields: true
+              x-kubernetes-validations:
+                - rule: "(has(self.backup) && has(self.backup.enabled) && !self.backup.enabled) || has(self.objectStore)"
+                  message: backup is enabled, so objectStore is required
+                - rule: "!has(self.recovery) || has(self.objectStore)"
+                  message: recovery needs objectStore
+            status:
+              type: object
+              properties:
+                ready:
+                  type: boolean
+                host:
+                  type: string
+                backup:
+                  type: object
+                  properties:
+                    enabled:
+                      type: boolean
+                    retention:
+                      type: string
+                    archiving:
+                      type: string
+                      description: "The Cluster's ContinuousArchiving condition: True, False, Unknown or Disabled."

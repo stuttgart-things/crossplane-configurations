@@ -1,0 +1,13 @@
+---
+apiVersion: database.stuttgart-things.com/v1alpha1
+kind: PostgresDB
+metadata:
+  name: demo-db
+  namespace: default
+spec:
+  clusterName: demo1
+  postgresCluster:
+    name: demo
+  database: demo
+  app:
+    namespace: demo

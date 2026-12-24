@@ -1,0 +1,13 @@
+---
+apiVersion: database.stuttgart-things.com/v1alpha1
+kind: PostgresCluster
+metadata:
+  name: demo
+  namespace: default
+spec:
+  # Short-lived demo cluster: the one case for backup off.
+  clusterName: demo1
+  storage:
+    size: 5Gi
+  backup:
+    enabled: false
