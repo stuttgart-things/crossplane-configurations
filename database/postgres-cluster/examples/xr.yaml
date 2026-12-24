@@ -12,6 +12,8 @@ spec:
   backup:
     enabled: true
     retention: 7d
+  monitoring:
+    enabled: true
   objectStore:
     endpointURL: https://s3.example.com
     destinationPath: s3://postgres-shared/

@@ -21,6 +21,12 @@ spec:
       name: shared-object-store
     - apiVersion: kubernetes.m.crossplane.io/v1alpha1
       kind: Object
+      name: shared-pod-monitor
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: shared-prometheus-rule
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
       name: shared-scheduled-backup
 status:
   backup:
@@ -37,7 +43,7 @@ status:
     status: "True"
     type: Synced
   - lastTransitionTime: "2024-01-01T00:00:00Z"
-    message: 'Unready resources: backup-credentials, cluster, namespace, and 2 more'
+    message: 'Unready resources: backup-credentials, cluster, namespace, and 4 more'
     reason: Creating
     status: "False"
     type: Ready
@@ -249,6 +255,189 @@ spec:
           wal:
             compression: gzip
         retentionPolicy: 7d
+  managementPolicies:
+  - Observe
+  - Create
+  - Update
+  - LateInitialize
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: apps-dev-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: pod-monitor
+  labels:
+    crossplane.io/composite: shared
+  name: shared-pod-monitor
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresCluster
+    name: shared
+    uid: 168f2224-42bd-594a-8c90-24a89aece571
+spec:
+  forProvider:
+    manifest:
+      apiVersion: monitoring.coreos.com/v1
+      kind: PodMonitor
+      metadata:
+        name: shared
+        namespace: postgres-shared
+      spec:
+        podMetricsEndpoints:
+        - interval: 60s
+          port: metrics
+        selector:
+          matchLabels:
+            cnpg.io/cluster: shared
+            cnpg.io/podRole: instance
+  managementPolicies:
+  - Observe
+  - Create
+  - Update
+  - LateInitialize
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: apps-dev-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: prometheus-rule
+  labels:
+    crossplane.io/composite: shared
+  name: shared-prometheus-rule
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresCluster
+    name: shared
+    uid: 168f2224-42bd-594a-8c90-24a89aece571
+spec:
+  forProvider:
+    manifest:
+      apiVersion: monitoring.coreos.com/v1
+      kind: PrometheusRule
+      metadata:
+        name: shared
+        namespace: postgres-shared
+      spec:
+        groups:
+        - name: postgres-cluster.postgres-shared.shared
+          rules:
+          - alert: PostgresMetricsMissing
+            annotations:
+              description: No instance of shared in postgres-shared has reported metrics
+                for 10 minutes, so its other alerts cannot fire either.
+              summary: Postgres cluster shared exports no metrics
+            expr: absent(cnpg_collector_up{namespace="postgres-shared", job="postgres-shared/shared"}
+              == 1)
+            for: 10m
+            keep_firing_for: 1h
+            labels:
+              namespace: postgres-shared
+              postgres_cluster: shared
+              severity: warning
+          - alert: PostgresStorageAlmostFull
+            annotations:
+              description: Less than 10 percent is free on a volume of shared in postgres-shared.
+                On a hostpath StorageClass this is the disk of the node, shared with
+                everything else on it. Postgres stops when it is full.
+              summary: Postgres cluster shared is running out of disk space
+            expr: min by (persistentvolumeclaim) (max_over_time(kubelet_volume_stats_available_bytes{namespace="postgres-shared",
+              persistentvolumeclaim=~"shared-[0-9]+(-wal)?"}[15m]) / max_over_time(kubelet_volume_stats_capacity_bytes{namespace="postgres-shared",
+              persistentvolumeclaim=~"shared-[0-9]+(-wal)?"}[15m])) * 100 < 10
+            for: 15m
+            keep_firing_for: 1h
+            labels:
+              namespace: postgres-shared
+              postgres_cluster: shared
+              severity: critical
+          - alert: PostgresWALArchivingFailing
+            annotations:
+              description: The last WAL archive attempt of shared in postgres-shared
+                failed and none has succeeded since. Point-in-time recovery stops
+                at the last archived segment, and the WAL piles up on the volume.
+              summary: WAL archiving of shared is failing
+            expr: max_over_time(cnpg_pg_stat_archiver_last_failed_time{namespace="postgres-shared",
+              job="postgres-shared/shared"}[15m]) > max_over_time(cnpg_pg_stat_archiver_last_archived_time{namespace="postgres-shared",
+              job="postgres-shared/shared"}[15m]) and on (pod) last_over_time(cnpg_pg_replication_in_recovery{namespace="postgres-shared",
+              job="postgres-shared/shared"}[15m]) == 0
+            for: 15m
+            keep_firing_for: 1h
+            labels:
+              namespace: postgres-shared
+              postgres_cluster: shared
+              severity: critical
+          - alert: PostgresWALArchiveBacklog
+            annotations:
+              description: More than 10 WAL segments of shared in postgres-shared
+                have been waiting for the archive for 30 minutes.
+              summary: WAL segments of shared are waiting to be archived
+            expr: max_over_time(cnpg_collector_pg_wal_archive_status{namespace="postgres-shared",
+              job="postgres-shared/shared", value="ready"}[15m]) > 10 and on (pod)
+              last_over_time(cnpg_pg_replication_in_recovery{namespace="postgres-shared",
+              job="postgres-shared/shared"}[15m]) == 0
+            for: 30m
+            keep_firing_for: 1h
+            labels:
+              namespace: postgres-shared
+              postgres_cluster: shared
+              severity: warning
+          - alert: PostgresBackupMissing
+            annotations:
+              description: shared in postgres-shared has had no base backup since
+                it was created or since its monitoring started 26 hours ago. Nothing
+                can be restored without one.
+              summary: Postgres cluster shared has never been backed up
+            expr: absent(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="postgres-shared",
+              job="postgres-shared/shared"} > 0)
+            for: 26h
+            keep_firing_for: 1h
+            labels:
+              namespace: postgres-shared
+              postgres_cluster: shared
+              severity: warning
+          - alert: PostgresBackupTooOld
+            annotations:
+              description: The newest base backup of shared in postgres-shared is
+                older than 26 hours; the ScheduledBackup has not completed.
+              summary: No recent base backup of shared
+            expr: time() - (max(max_over_time(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="postgres-shared",
+              job="postgres-shared/shared"}[15m])) > 0) > 93600
+            for: 30m
+            keep_firing_for: 1h
+            labels:
+              namespace: postgres-shared
+              postgres_cluster: shared
+              severity: warning
+          - alert: PostgresBackupFailed
+            annotations:
+              description: A base backup of shared in postgres-shared failed after
+                the last successful one. The Backup objects in that namespace show
+                which.
+              summary: The last base backup of shared failed
+            expr: max(max_over_time(barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp{namespace="postgres-shared",
+              job="postgres-shared/shared"}[15m])) > max(max_over_time(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="postgres-shared",
+              job="postgres-shared/shared"}[15m]))
+            for: 5m
+            keep_firing_for: 1h
+            labels:
+              namespace: postgres-shared
+              postgres_cluster: shared
+              severity: warning
   managementPolicies:
   - Observe
   - Create

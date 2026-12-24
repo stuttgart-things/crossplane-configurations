@@ -4,13 +4,14 @@ kind: Configuration
 metadata:
   name: postgres-cluster
   annotations:
-    meta.crossplane.io/version: v0.1.0
+    meta.crossplane.io/version: v0.2.0
     meta.crossplane.io/maintainer: patrick.hermann@sva.de
     meta.crossplane.io/source: github.com/stuttgart-things/crossplane-configurations
     meta.crossplane.io/license: Apache-2.0
     meta.crossplane.io/description: |
       A shared CloudNativePG cluster on a target cluster from a namespaced
-      `PostgresCluster` XR, with Barman Cloud backups to S3 and recovery.
+      `PostgresCluster` XR, with Barman Cloud backups to S3, recovery and
+      alerts.
     meta.crossplane.io/readme: |
       # postgres-cluster
 
@@ -18,7 +19,8 @@ metadata:
       archiving and scheduled base backups (on by default) and optional
       recovery from another server's archive. Roles may only connect to the
       database of their own name. Databases are ordered with `PostgresDB`
-      (postgres-db).
+      (postgres-db). `monitoring.enabled` adds a `PodMonitor` and alerts on
+      failed backups, WAL archiving and disk space.
 spec:
   crossplane:
     version: ">=v2.1.3"

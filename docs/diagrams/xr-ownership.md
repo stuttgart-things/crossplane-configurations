@@ -128,7 +128,7 @@ Entry points (nothing in this repo depends on them): `cluster`, `packer-release`
 | cicd | [packer-release](../../cicd/packer-release/) | `PackerRelease` | `resources.stuttgart-things.com` | Namespaced | v0.7.0 | `packer-build`, `vm-provision` |
 | cicd | [scheduled-run](../../cicd/scheduled-run/) | `ScheduledRun` | `resources.stuttgart-things.com` | Namespaced | v0.2.0 | — |
 | cicd | [tofu-run](../../cicd/tofu-run/) | `TofuRun` | `resources.stuttgart-things.com` | Namespaced | v0.1.0 | — |
-| database | [postgres-cluster](../../database/postgres-cluster/) | `PostgresCluster` | `database.stuttgart-things.com` | Namespaced | v0.1.0 | — |
+| database | [postgres-cluster](../../database/postgres-cluster/) | `PostgresCluster` | `database.stuttgart-things.com` | Namespaced | v0.2.0 | — |
 | database | [postgres-db](../../database/postgres-db/) | `PostgresDB` | `database.stuttgart-things.com` | Namespaced | v0.1.0 | `vault-secrets` |
 | k8s | [cloud-config](../../k8s/cloud-config/) | `CloudInit` | `resources.stuttgart-things.com` | Namespaced | v0.5.5 | — |
 | k8s | [namespace](../../k8s/namespace/) | `ManagedNamespace` | `resources.stuttgart-things.com` | Namespaced | v0.1.2 | — |
