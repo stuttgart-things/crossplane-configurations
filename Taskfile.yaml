@@ -1062,7 +1062,9 @@ tasks:
         else
           DESTINATION="$REGISTRY/$USERNAME/$PKG_NAME:$NEW"
         fi
-        DAGGER_MOD="${DAGGER_MOD:-github.com/stuttgart-things/dagger/crossplane}"
+        # Pinned: without a version Dagger 1.0 picks the 2025 tag 09.1.6, which
+        # no longer compiles. push needs a Dagger 0.21 CLI until the migration.
+        DAGGER_MOD="${DAGGER_MOD:-github.com/stuttgart-things/dagger/crossplane@v0.143.0}"
 
         # --- never overwrite a published tag ---
         # A push to an existing tag replaces it silently, and a cluster that
@@ -1239,7 +1241,9 @@ tasks:
         TTL_PREFIX="${TTL_PREFIX:-$(whoami)/crossplane-configurations}"
         DESTINATION="ttl.sh/$TTL_PREFIX/$PKG_NAME:$TTL"
 
-        DAGGER_MOD="${DAGGER_MOD:-github.com/stuttgart-things/dagger/crossplane}"
+        # Pinned: without a version Dagger 1.0 picks the 2025 tag 09.1.6, which
+        # no longer compiles. push needs a Dagger 0.21 CLI until the migration.
+        DAGGER_MOD="${DAGGER_MOD:-github.com/stuttgart-things/dagger/crossplane@v0.143.0}"
 
         gum style --foreground 4 "→ push-dev $CONFIG"
         echo "  package:     $PKG_NAME"
