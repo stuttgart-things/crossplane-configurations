@@ -4,4 +4,4 @@ kind: Configuration
 metadata:
   name: postgres-cluster
 spec:
-  package: ghcr.io/stuttgart-things/crossplane-configurations/postgres-cluster:v0.1.0
+  package: ghcr.io/stuttgart-things/crossplane-configurations/postgres-cluster:v0.2.0

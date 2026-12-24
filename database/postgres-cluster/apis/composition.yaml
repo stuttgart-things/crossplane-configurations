@@ -60,6 +60,11 @@ spec:
             assert not (_backupOn and _recoveryOn) or _serverName != _source, \
                 "backup.serverName must differ from recovery.sourceServerName"
 
+            _monitoring = _spec?.monitoring or {}
+            _monitoringOn = _monitoring?.enabled or False
+            _maxAgeHours = _monitoring?.backupMaxAgeHours or 26
+            _minFree = _monitoring?.storageMinFreePercent or 10
+
             _plugin = "barman-cloud.cloudnative-pg.io"
             _keep = ["Observe", "Create", "Update", "LateInitialize"]
 
@@ -241,6 +246,116 @@ spec:
                 }
             }, _dataPolicies, _created)
 
+            # --- monitoring -------------------------------------------------
+            # A PodMonitor of our own: CNPG 1.30 deprecates the Cluster's
+            # spec.monitoring.enablePodMonitor in favour of exactly this.
+            _podMonitor = _object("pod-monitor", {
+                apiVersion = "monitoring.coreos.com/v1"
+                kind = "PodMonitor"
+                metadata = {name = _name, namespace = _ns}
+                spec = {
+                    selector.matchLabels = {
+                        "cnpg.io/cluster" = _name
+                        "cnpg.io/podRole" = "instance"
+                    }
+                    podMetricsEndpoints = [{port = "metrics", interval = "60s"}]
+                }
+            }, _dataPolicies, _created)
+
+            # job is <namespace>/<PodMonitor>: exactly this Cluster's instances.
+            _sel = 'namespace="${_ns}", job="${_ns}/${_name}"'
+            # A replica keeps the archiver statistics of its time as primary.
+            _primary = "and on (pod) last_over_time(cnpg_pg_replication_in_recovery{${_sel}}[15m]) == 0"
+            _lastBackup = "max(max_over_time(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{${_sel}}[15m]))"
+            _lastFailed = "max(max_over_time(barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp{${_sel}}[15m]))"
+            _volumes = 'namespace="${_ns}", persistentvolumeclaim=~"${_name}-[0-9]+(-wal)?"'
+
+            # max_over_time and keep_firing_for bridge single missed scrapes,
+            # which otherwise reset `for` and make an alert flap.
+            _rule = lambda r: {str:str} -> any {
+                {
+                    alert = r.alert
+                    expr = r.expr
+                    "for" = r.wait
+                    keep_firing_for = "1h"
+                    labels = {severity = r.severity, namespace = _ns, postgres_cluster = _name}
+                    annotations = {summary = r.summary, description = r.description}
+                }
+            }
+            _baseRules = [
+                _rule({
+                    alert = "PostgresMetricsMissing"
+                    severity = "warning"
+                    wait = "10m"
+                    expr = "absent(cnpg_collector_up{${_sel}} == 1)"
+                    summary = "Postgres cluster ${_name} exports no metrics"
+                    description = "No instance of ${_name} in ${_ns} has reported metrics for 10 minutes, so its other alerts cannot fire either."
+                })
+                _rule({
+                    alert = "PostgresStorageAlmostFull"
+                    severity = "critical"
+                    wait = "15m"
+                    expr = "min by (persistentvolumeclaim) (max_over_time(kubelet_volume_stats_available_bytes{${_volumes}}[15m]) / max_over_time(kubelet_volume_stats_capacity_bytes{${_volumes}}[15m])) * 100 < ${_minFree}"
+                    summary = "Postgres cluster ${_name} is running out of disk space"
+                    description = "Less than ${_minFree} percent is free on a volume of ${_name} in ${_ns}. On a hostpath StorageClass this is the disk of the node, shared with everything else on it. Postgres stops when it is full."
+                })
+            ]
+            _backupRules = [
+                # Not "seconds since the last archival": without writes no WAL
+                # segment fills, and that number grows while all is well.
+                _rule({
+                    alert = "PostgresWALArchivingFailing"
+                    severity = "critical"
+                    wait = "15m"
+                    expr = "max_over_time(cnpg_pg_stat_archiver_last_failed_time{${_sel}}[15m]) > max_over_time(cnpg_pg_stat_archiver_last_archived_time{${_sel}}[15m]) ${_primary}"
+                    summary = "WAL archiving of ${_name} is failing"
+                    description = "The last WAL archive attempt of ${_name} in ${_ns} failed and none has succeeded since. Point-in-time recovery stops at the last archived segment, and the WAL piles up on the volume."
+                })
+                _rule({
+                    alert = "PostgresWALArchiveBacklog"
+                    severity = "warning"
+                    wait = "30m"
+                    expr = 'max_over_time(cnpg_collector_pg_wal_archive_status{${_sel}, value="ready"}[15m]) > 10 ${_primary}'
+                    summary = "WAL segments of ${_name} are waiting to be archived"
+                    description = "More than 10 WAL segments of ${_name} in ${_ns} have been waiting for the archive for 30 minutes."
+                })
+                # The plugin's own timestamps: cnpg_collector_last_available_
+                # backup_timestamp stays 0 for plugin backups. 0 = never.
+                _rule({
+                    alert = "PostgresBackupMissing"
+                    severity = "warning"
+                    wait = "${_maxAgeHours}h"
+                    expr = "absent(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{${_sel}} > 0)"
+                    summary = "Postgres cluster ${_name} has never been backed up"
+                    description = "${_name} in ${_ns} has had no base backup since it was created or since its monitoring started ${_maxAgeHours} hours ago. Nothing can be restored without one."
+                })
+                _rule({
+                    alert = "PostgresBackupTooOld"
+                    severity = "warning"
+                    wait = "30m"
+                    expr = "time() - (${_lastBackup} > 0) > ${_maxAgeHours * 3600}"
+                    summary = "No recent base backup of ${_name}"
+                    description = "The newest base backup of ${_name} in ${_ns} is older than ${_maxAgeHours} hours; the ScheduledBackup has not completed."
+                })
+                _rule({
+                    alert = "PostgresBackupFailed"
+                    severity = "warning"
+                    wait = "5m"
+                    expr = "${_lastFailed} > ${_lastBackup}"
+                    summary = "The last base backup of ${_name} failed"
+                    description = "A base backup of ${_name} in ${_ns} failed after the last successful one. The Backup objects in that namespace show which."
+                })
+            ]
+            _alerts = _object("prometheus-rule", {
+                apiVersion = "monitoring.coreos.com/v1"
+                kind = "PrometheusRule"
+                metadata = {name = _name, namespace = _ns}
+                spec.groups = [{
+                    name = "postgres-cluster.${_ns}.${_name}"
+                    rules = _baseRules + (_backupRules if _backupOn else [])
+                }]
+            }, _dataPolicies, _created)
+
             # --- status -----------------------------------------------------
             _live = [
                 v.Resource?.status?.atProvider?.manifest for _, v in _ocds
@@ -269,7 +384,8 @@ spec:
             items = [_namespace, _cluster, _status] \
                 + ([_s3] if _storeOn else []) \
                 + ([_archive, _scheduled] if _backupOn else []) \
-                + ([_origin] if _recoveryOn else [])
+                + ([_origin] if _recoveryOn else []) \
+                + ([_podMonitor, _alerts] if _monitoringOn else [])
 
     - step: automatically-detect-ready-composed-resources
       functionRef:

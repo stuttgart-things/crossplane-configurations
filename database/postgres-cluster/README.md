@@ -13,6 +13,7 @@ ordered with [postgres-db](../postgres-db/).
 | `ExternalSecret` with the S3 key pair and the endpoint's CA | backup or recovery |
 | `ObjectStore`, `ScheduledBackup` | `backup.enabled` (default) |
 | `ObjectStore` `<name>-origin`, read only | `recovery` |
+| `PodMonitor`, `PrometheusRule` | `monitoring.enabled` |
 
 ## Backup
 
@@ -30,6 +31,31 @@ Enabling or disabling backup on a running cluster restarts Postgres.
 
 Order the bucket separately ([minio](../../storage/minio/)), so the backups
 outlive this XR.
+
+## Monitoring
+
+`monitoring.enabled: true` scrapes every instance and creates these alerts. It is
+off by default because it needs the Prometheus Operator CRDs on the target cluster.
+
+| Alert | Severity | When |
+|---|---|---|
+| `PostgresWALArchivingFailing` | critical | the last archive attempt failed, none succeeded for 15 min |
+| `PostgresStorageAlmostFull` | critical | less than `storageMinFreePercent` (10) free on a volume for 15 min |
+| `PostgresWALArchiveBacklog` | warning | more than 10 WAL segments waiting for 30 min |
+| `PostgresBackupTooOld` | warning | newest base backup older than `backupMaxAgeHours` (26) |
+| `PostgresBackupMissing` | warning | still no base backup after `backupMaxAgeHours` |
+| `PostgresBackupFailed` | warning | a base backup failed after the last successful one |
+| `PostgresMetricsMissing` | warning | no metrics for 10 min, so the others cannot fire |
+
+Without backup only the storage and the metrics alert exist. Where alerts go is
+the target cluster's Alertmanager's business: check once that one arrives.
+
+On a hostpath StorageClass the volume size is not enforced, and the storage alert
+sees the node's disk. The default of 10 percent stays below the kubelet's image
+clean-up, which starts at 85 percent used.
+
+With `deletionPolicy: Orphan` both objects stay on the target cluster, like the
+Cluster itself, when the XR is deleted or monitoring is switched off again.
 
 ## Recovery
 
@@ -73,6 +99,9 @@ On the target cluster:
 - for backup and recovery: the Barman Cloud plugin, External Secrets, the
   `ClusterSecretStore` named in `objectStore.credentials`, and the CA ConfigMap
   (default `cluster-trust-bundle`) in the Cluster's namespace
+
+- for monitoring: the Prometheus Operator CRDs, and a Prometheus that selects
+  `PodMonitor` and `PrometheusRule` objects in the Cluster's namespace
 
 ## Examples
 
