@@ -69,6 +69,21 @@ connections can fail. The app has to re-read its Secret.
   `Usage` keeps that order, because `DROP ROLE` fails while the role owns the
   database.
 
+### Ordering a name again
+
+The ConfigMap `<pg>-<db>-claim` next to the CNPG Cluster records who owns a
+database name. It is created before anything else and stays after `Orphan`.
+
+- The same `spec.owner` orders the name again: they get their data and password
+  back.
+- Anyone else is refused. The XR does not become Ready, `status.message` says the
+  name is taken, and no credentials are created.
+- To give the name away, the platform team drops the database, the role and the
+  Vault entries, then deletes the ConfigMap.
+
+`Delete` removes the claim, so the name is free again. Databases left behind by
+v0.1.0 have no claim and are not protected.
+
 ## Backup
 
 There is no switch here: the shared cluster is backed up as a whole.

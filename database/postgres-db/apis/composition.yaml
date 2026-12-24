@@ -81,6 +81,34 @@ spec:
                 celQuery = "has(object.status) && has(object.status.applied) && object.status.applied && has(object.status.observedGeneration) && object.status.observedGeneration == object.metadata.generation"
             }
 
+            # --- claim on the name --------------------------------------------
+            # Orphan leaves database and password behind, and every object below
+            # adopts what it finds: without this, the next order of the name
+            # would get the previous owner's data. The claim stays with them.
+            # It is created or read first; the rest follows once it shows the
+            # owner of this order. An order that already has its resources keeps
+            # them (`_mine`), or raising the version would delete them.
+            _claimName = "{}-claim".format(_obj)
+            _mine = "credentials" in _ocds
+            _claims = [
+                v.Resource?.status?.atProvider?.manifest for _, v in _ocds
+                if v?.Resource?.spec?.forProvider?.manifest?.kind == "ConfigMap"
+            ]
+            _claimed = (_claims[0]?.data or {}) if _claims and _claims[0] else {}
+            _granted = _mine or ("owner" in _claimed and _claimed.owner == _owner)
+            _refused = "owner" in _claimed and not _granted
+            # Only the holder may change or remove it.
+            _claim = _object("claim", {
+                apiVersion = "v1"
+                kind = "ConfigMap"
+                metadata = {name = _claimName, namespace = _pgNs}
+                data = {owner = _owner, database = _db, order = "{}/{}".format(_xrNs, _xr)}
+            }, ["Observe", "Create"] + (["Update"] if _mine else []) + (["Delete"] if _mine and _drop else []), {
+                # A refused order must not become Ready.
+                policy = "DeriveFromCelQuery"
+                celQuery = "has(object.data) && has(object.data.owner) && object.data.owner == '${_owner}'"
+            })
+
             # --- credentials --------------------------------------------------
             # Generated once in Vault and distributed by ESO, so no password is
             # ever in an Object spec.
@@ -248,7 +276,8 @@ spec:
                 if c?.type == "ContinuousArchiving"
             ]
             _retention = (_liveCluster?.metadata?.annotations or {})?["database.stuttgart-things.com/backup-retention"] or "unknown"
-            _message = _liveRole?.status?.message or _liveDb?.status?.message or ""
+            _taken = "database ${_db} in ${_pg} already belongs to another owner (ConfigMap ${_pgNs}/${_claimName}); choose another name or ask the platform team"
+            _message = _taken if _refused else (_liveRole?.status?.message or _liveDb?.status?.message or "")
 
             _status = {
                 apiVersion = oxr.apiVersion
@@ -268,10 +297,10 @@ spec:
                 }
             }
 
-            items = [
+            items = [_claim, _observeCluster, _status] + ([
                 _credentials, _roleSecret, _appNamespace, _appCredentials
-                _role, _database, _usage, _observeCluster, _status
-            ] + ([_ownerCredentials] if _owner else [])
+                _role, _database, _usage
+            ] if _granted else []) + ([_ownerCredentials] if _granted and _owner else [])
 
     - step: automatically-detect-ready-composed-resources
       functionRef:

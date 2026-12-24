@@ -154,7 +154,7 @@ spec:
                   description: Where the orderer reads the credentials.
                 message:
                   type: string
-                  description: Error CNPG reports for the database or the role.
+                  description: Error CNPG reports for the database or the role, or that the name is taken.
                 backup:
                   type: object
                   properties:

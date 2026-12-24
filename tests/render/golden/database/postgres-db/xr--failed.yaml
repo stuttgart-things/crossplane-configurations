@@ -15,6 +15,9 @@ spec:
       name: snack-voting-app-secret
     - apiVersion: kubernetes.m.crossplane.io/v1alpha1
       kind: Object
+      name: snack-voting-claim
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
       name: snack-voting-database
     - apiVersion: kubernetes.m.crossplane.io/v1alpha1
       kind: Object
@@ -143,6 +146,44 @@ spec:
     name: apps-dev-kubernetes
   readiness:
     policy: DeriveFromObject
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: claim
+  labels:
+    crossplane.io/composite: snack-voting
+  name: snack-voting-claim
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: snack-voting
+    uid: 8fb0bd10-9588-59eb-a736-b9cbb8171c97
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      data:
+        database: snack_voting
+        order: default/snack-voting
+        owner: user:default/jdoe
+      kind: ConfigMap
+      metadata:
+        name: shared-snack-voting-claim
+        namespace: postgres-shared
+  managementPolicies:
+  - Observe
+  - Create
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: apps-dev-kubernetes
+  readiness:
+    celQuery: has(object.data) && has(object.data.owner) && object.data.owner == 'user:default/jdoe'
+    policy: DeriveFromCelQuery
 ---
 apiVersion: vault.stuttgart-things.com/v1alpha1
 kind: VaultSecretSet
