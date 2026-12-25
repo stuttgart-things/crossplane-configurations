@@ -30,7 +30,13 @@ spec:
       name: team-orders-role-secret
     - apiVersion: protection.crossplane.io/v1beta1
       kind: Usage
+      name: team-orders-credentials-uses-claim
+    - apiVersion: protection.crossplane.io/v1beta1
+      kind: Usage
       name: team-orders-database-uses-role
+    - apiVersion: protection.crossplane.io/v1beta1
+      kind: Usage
+      name: team-orders-role-uses-claim
     - apiVersion: vault.stuttgart-things.com/v1alpha1
       kind: VaultSecretSet
       name: team-orders-credentials
@@ -51,7 +57,8 @@ status:
     status: "True"
     type: Synced
   - lastTransitionTime: "2024-01-01T00:00:00Z"
-    message: 'Unready resources: app-namespace, app-secret, database, and 5 more'
+    message: 'Unready resources: app-namespace, app-secret, credentials-uses-claim,
+      and 7 more'
     reason: Creating
     status: "False"
     type: Ready
@@ -229,6 +236,36 @@ spec:
       value: "5432"
     deleteAllVersions: true
     path: clusters/apps-dev/shared-orders
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: Usage
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: credentials-uses-claim
+  labels:
+    crossplane.io/composite: team-orders
+  name: team-orders-credentials-uses-claim
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: team-orders
+    uid: c2dee251-3de9-5f4f-89a8-d9db69bc6d4a
+spec:
+  by:
+    apiVersion: vault.stuttgart-things.com/v1alpha1
+    kind: VaultSecretSet
+    resourceRef:
+      name: team-orders-credentials
+  of:
+    apiVersion: kubernetes.m.crossplane.io/v1alpha1
+    kind: Object
+    resourceRef:
+      name: team-orders-claim
+  reason: The claim frees the name; it stays until the data and the password are gone.
+  replayDeletion: true
 ---
 apiVersion: kubernetes.m.crossplane.io/v1alpha1
 kind: Object
@@ -484,3 +521,33 @@ spec:
     name: apps-dev-kubernetes
   readiness:
     policy: DeriveFromObject
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: Usage
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: role-uses-claim
+  labels:
+    crossplane.io/composite: team-orders
+  name: team-orders-role-uses-claim
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: team-orders
+    uid: c2dee251-3de9-5f4f-89a8-d9db69bc6d4a
+spec:
+  by:
+    apiVersion: kubernetes.m.crossplane.io/v1alpha1
+    kind: Object
+    resourceRef:
+      name: team-orders-role
+  of:
+    apiVersion: kubernetes.m.crossplane.io/v1alpha1
+    kind: Object
+    resourceRef:
+      name: team-orders-claim
+  reason: The claim frees the name; it stays until the data and the password are gone.
+  replayDeletion: true

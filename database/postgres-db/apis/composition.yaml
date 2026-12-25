@@ -253,6 +253,39 @@ spec:
                 }
             }
 
+            # With Delete, the claim frees the name, so it goes last: a DROP or a
+            # Vault delete that hangs must not hand the data or the password to
+            # the next order.
+            _claimUsage = lambda key: str, byApi: str, byKind: str -> any {
+                {
+                    apiVersion = "protection.crossplane.io/v1beta1"
+                    kind = "Usage"
+                    metadata = {
+                        name = "{}-{}-uses-claim".format(_xr, key)
+                        namespace = _xrNs
+                        annotations = {"krm.kcl.dev/composition-resource-name" = "{}-uses-claim".format(key)}
+                    }
+                    spec = {
+                        of = {
+                            apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                            kind = "Object"
+                            resourceRef.name = "{}-claim".format(_xr)
+                        }
+                        by = {
+                            apiVersion = byApi
+                            kind = byKind
+                            resourceRef.name = "{}-{}".format(_xr, key)
+                        }
+                        replayDeletion = True
+                        reason = "The claim frees the name; it stays until the data and the password are gone."
+                    }
+                }
+            }
+            _claimUsages = [
+                _claimUsage("role", "kubernetes.m.crossplane.io/v1alpha1", "Object")
+                _claimUsage("credentials", "vault.stuttgart-things.com/v1alpha1", "VaultSecretSet")
+            ] if _drop else []
+
             # Read only, for the backup facts in the status.
             _observeCluster = _object("postgres-cluster", {
                 apiVersion = "postgresql.cnpg.io/v1"
@@ -300,7 +333,7 @@ spec:
             items = [_claim, _observeCluster, _status] + ([
                 _credentials, _roleSecret, _appNamespace, _appCredentials
                 _role, _database, _usage
-            ] if _granted else []) + ([_ownerCredentials] if _granted and _owner else [])
+            ] + _claimUsages if _granted else []) + ([_ownerCredentials] if _granted and _owner else [])
 
     - step: automatically-detect-ready-composed-resources
       functionRef:

@@ -81,7 +81,8 @@ database name. It is created before anything else and stays after `Orphan`.
 - To give the name away, the platform team drops the database, the role and the
   Vault entries, then deletes the ConfigMap.
 
-`Delete` removes the claim, so the name is free again. Databases left behind by
+`Delete` removes the claim last, once database, role and password are gone. Only
+then is the name free again. Databases left behind by
 v0.1.0 have no claim and are not protected.
 
 ## Backup
