@@ -1,0 +1,480 @@
+---
+apiVersion: database.stuttgart-things.com/v1alpha1
+kind: PostgresDB
+metadata:
+  name: snack-voting
+  namespace: default
+spec:
+  crossplane:
+    resourceRefs:
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: snack-voting-app-namespace
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: snack-voting-app-secret
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: snack-voting-claim
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: snack-voting-database
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: snack-voting-postgres-cluster
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: snack-voting-role
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: snack-voting-role-secret
+    - apiVersion: protection.crossplane.io/v1beta1
+      kind: Usage
+      name: snack-voting-database-uses-role
+    - apiVersion: vault.stuttgart-things.com/v1alpha1
+      kind: VaultSecretSet
+      name: snack-voting-credentials
+    - apiVersion: vault.stuttgart-things.com/v1alpha1
+      kind: VaultSecretSet
+      name: snack-voting-owner-credentials
+status:
+  backup:
+    archiving: Unknown
+    retention: unknown
+  conditions:
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: WatchCircuitClosed
+    status: "True"
+    type: Responsive
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: ReconcileSuccess
+    status: "True"
+    type: Synced
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    message: 'Unready resources: app-namespace, app-secret, claim, and 6 more'
+    reason: Creating
+    status: "False"
+    type: Ready
+  database: snack_voting
+  host: shared-rw.postgres-shared.svc
+  message: ""
+  ready: false
+  secretRef: snack-voting/postgres-snack-voting
+  vaultPath: postgres/users/jdoe/apps-dev-shared-snack-voting
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: app-namespace
+  labels:
+    crossplane.io/composite: snack-voting
+  name: snack-voting-app-namespace
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: snack-voting
+    uid: 8fb0bd10-9588-59eb-a736-b9cbb8171c97
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: snack-voting
+  managementPolicies:
+  - Observe
+  - Create
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: apps-dev-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: app-secret
+  labels:
+    crossplane.io/composite: snack-voting
+  name: snack-voting-app-secret
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: snack-voting
+    uid: 8fb0bd10-9588-59eb-a736-b9cbb8171c97
+spec:
+  forProvider:
+    manifest:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: postgres-snack-voting
+        namespace: snack-voting
+      spec:
+        dataFrom:
+        - extract:
+            key: clusters/apps-dev/shared-snack-voting
+        refreshInterval: 5m
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: vault-postgres
+        target:
+          creationPolicy: Owner
+          name: postgres-snack-voting
+          template:
+            data:
+              database: '{{ .database }}'
+              host: '{{ .host }}'
+              password: '{{ .password }}'
+              port: '{{ .port }}'
+              uri: postgresql://{{ .username }}:{{ .password }}@{{ .host }}:{{ .port
+                }}/{{ .database }}?sslmode=require
+              username: '{{ .username }}'
+            engineVersion: v2
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: apps-dev-kubernetes
+  readiness:
+    policy: DeriveFromObject
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: claim
+  labels:
+    crossplane.io/composite: snack-voting
+  name: snack-voting-claim
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: snack-voting
+    uid: 8fb0bd10-9588-59eb-a736-b9cbb8171c97
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      data:
+        database: snack_voting
+        order: default/snack-voting
+        owner: user:default/jdoe
+      kind: ConfigMap
+      metadata:
+        name: shared-snack-voting-claim
+        namespace: postgres-shared
+  managementPolicies:
+  - Observe
+  - Create
+  - Update
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: apps-dev-kubernetes
+  readiness:
+    celQuery: has(object.data) && has(object.data.owner) && object.data.owner == 'user:default/jdoe'
+    policy: DeriveFromCelQuery
+---
+apiVersion: vault.stuttgart-things.com/v1alpha1
+kind: VaultSecretSet
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: credentials
+  labels:
+    crossplane.io/composite: snack-voting
+  name: snack-voting-credentials
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: snack-voting
+    uid: 8fb0bd10-9588-59eb-a736-b9cbb8171c97
+spec:
+  keepOnDelete: true
+  mount:
+    create: false
+    path: postgres
+    type: kv-v2
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: vault-cluster-secrets
+  secrets:
+  - data:
+    - generate:
+        charset: alphanumeric
+        length: 32
+        regenerate: false
+      key: password
+    - key: username
+      value: snack_voting
+    - key: database
+      value: snack_voting
+    - key: host
+      value: shared-rw.postgres-shared.svc
+    - key: port
+      value: "5432"
+    deleteAllVersions: false
+    path: clusters/apps-dev/shared-snack-voting
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: database
+  labels:
+    crossplane.io/composite: snack-voting
+  name: snack-voting-database
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: snack-voting
+    uid: 8fb0bd10-9588-59eb-a736-b9cbb8171c97
+spec:
+  forProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Database
+      metadata:
+        name: shared-snack-voting
+        namespace: postgres-shared
+      spec:
+        cluster:
+          name: shared
+        databaseReclaimPolicy: retain
+        ensure: present
+        name: snack_voting
+        owner: snack_voting
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: apps-dev-kubernetes
+  readiness:
+    celQuery: has(object.status) && has(object.status.applied) && object.status.applied
+      && has(object.status.observedGeneration) && object.status.observedGeneration
+      == object.metadata.generation
+    policy: DeriveFromCelQuery
+---
+apiVersion: protection.crossplane.io/v1beta1
+kind: Usage
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: database-uses-role
+  labels:
+    crossplane.io/composite: snack-voting
+  name: snack-voting-database-uses-role
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: snack-voting
+    uid: 8fb0bd10-9588-59eb-a736-b9cbb8171c97
+spec:
+  by:
+    apiVersion: kubernetes.m.crossplane.io/v1alpha1
+    kind: Object
+    resourceRef:
+      name: snack-voting-database
+  of:
+    apiVersion: kubernetes.m.crossplane.io/v1alpha1
+    kind: Object
+    resourceRef:
+      name: snack-voting-role
+  reason: The role owns the database; DROP ROLE fails until it is gone.
+  replayDeletion: true
+---
+apiVersion: vault.stuttgart-things.com/v1alpha1
+kind: VaultSecretSet
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: owner-credentials
+  labels:
+    crossplane.io/composite: snack-voting
+  name: snack-voting-owner-credentials
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: snack-voting
+    uid: 8fb0bd10-9588-59eb-a736-b9cbb8171c97
+spec:
+  keepOnDelete: true
+  mount:
+    create: false
+    path: postgres
+    type: kv-v2
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: vault-cluster-secrets
+  secrets:
+  - data:
+    - key: password
+      vaultRef:
+        entry: clusters/apps-dev/shared-snack-voting
+        key: password
+        mount: postgres
+        reread: false
+    - key: username
+      value: snack_voting
+    - key: database
+      value: snack_voting
+    - key: host
+      value: shared-rw.postgres-shared.svc
+    - key: port
+      value: "5432"
+    deleteAllVersions: false
+    path: users/jdoe/apps-dev-shared-snack-voting
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: postgres-cluster
+  labels:
+    crossplane.io/composite: snack-voting
+  name: snack-voting-postgres-cluster
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: snack-voting
+    uid: 8fb0bd10-9588-59eb-a736-b9cbb8171c97
+spec:
+  forProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: shared
+        namespace: postgres-shared
+  managementPolicies:
+  - Observe
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: apps-dev-kubernetes
+  readiness:
+    policy: DeriveFromObject
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: role
+  labels:
+    crossplane.io/composite: snack-voting
+  name: snack-voting-role
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: snack-voting
+    uid: 8fb0bd10-9588-59eb-a736-b9cbb8171c97
+spec:
+  forProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: DatabaseRole
+      metadata:
+        name: shared-snack-voting
+        namespace: postgres-shared
+      spec:
+        bypassrls: false
+        cluster:
+          name: shared
+        connectionLimit: 20
+        createdb: false
+        createrole: false
+        databaseRoleReclaimPolicy: retain
+        inherit: true
+        login: true
+        name: snack_voting
+        passwordSecret:
+          name: shared-snack-voting
+        replication: false
+        superuser: false
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: apps-dev-kubernetes
+  readiness:
+    celQuery: has(object.status) && has(object.status.applied) && object.status.applied
+      && has(object.status.observedGeneration) && object.status.observedGeneration
+      == object.metadata.generation
+    policy: DeriveFromCelQuery
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: role-secret
+  labels:
+    crossplane.io/composite: snack-voting
+  name: snack-voting-role-secret
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresDB
+    name: snack-voting
+    uid: 8fb0bd10-9588-59eb-a736-b9cbb8171c97
+spec:
+  forProvider:
+    manifest:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: shared-snack-voting
+        namespace: postgres-shared
+      spec:
+        dataFrom:
+        - extract:
+            key: clusters/apps-dev/shared-snack-voting
+        refreshInterval: 5m
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: vault-postgres
+        target:
+          creationPolicy: Owner
+          name: shared-snack-voting
+          template:
+            data:
+              password: '{{ .password }}'
+              username: '{{ .username }}'
+            engineVersion: v2
+            metadata:
+              labels:
+                cnpg.io/reload: "true"
+            type: kubernetes.io/basic-auth
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: apps-dev-kubernetes
+  readiness:
+    policy: DeriveFromObject

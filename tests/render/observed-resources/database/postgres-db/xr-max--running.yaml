@@ -1,0 +1,42 @@
+# Every field set, claim held: the full set of resources, claim removable.
+apiVersion: vault.stuttgart-things.com/v1alpha1
+kind: VaultSecretSet
+metadata:
+  name: team-orders-credentials
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: credentials
+status:
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: team-orders-claim
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: claim
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: &id001
+        name: shared-orders-claim
+status:
+  atProvider:
+    manifest:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: *id001
+      data:
+        owner: group:default/hill-valley
+        database: orders
+        order: default/team-orders
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available

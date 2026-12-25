@@ -9,31 +9,10 @@ spec:
     resourceRefs:
     - apiVersion: kubernetes.m.crossplane.io/v1alpha1
       kind: Object
-      name: team-orders-app-namespace
-    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
-      kind: Object
-      name: team-orders-app-secret
-    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
-      kind: Object
-      name: team-orders-database
+      name: team-orders-claim
     - apiVersion: kubernetes.m.crossplane.io/v1alpha1
       kind: Object
       name: team-orders-postgres-cluster
-    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
-      kind: Object
-      name: team-orders-role
-    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
-      kind: Object
-      name: team-orders-role-secret
-    - apiVersion: protection.crossplane.io/v1beta1
-      kind: Usage
-      name: team-orders-database-uses-role
-    - apiVersion: vault.stuttgart-things.com/v1alpha1
-      kind: VaultSecretSet
-      name: team-orders-credentials
-    - apiVersion: vault.stuttgart-things.com/v1alpha1
-      kind: VaultSecretSet
-      name: team-orders-owner-credentials
 status:
   backup:
     archiving: Unknown
@@ -48,7 +27,7 @@ status:
     status: "True"
     type: Synced
   - lastTransitionTime: "2024-01-01T00:00:00Z"
-    message: 'Unready resources: app-namespace, app-secret, credentials, and 6 more'
+    message: 'Unready resources: claim, postgres-cluster'
     reason: Creating
     status: "False"
     type: Ready
@@ -63,10 +42,10 @@ apiVersion: kubernetes.m.crossplane.io/v1alpha1
 kind: Object
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: app-namespace
+    crossplane.io/composition-resource-name: claim
   labels:
     crossplane.io/composite: team-orders
-  name: team-orders-app-namespace
+  name: team-orders-claim
   namespace: default
   ownerReferences:
   - apiVersion: database.stuttgart-things.com/v1alpha1
@@ -79,9 +58,14 @@ spec:
   forProvider:
     manifest:
       apiVersion: v1
-      kind: Namespace
+      data:
+        database: orders
+        order: default/team-orders
+        owner: group:default/hill-valley
+      kind: ConfigMap
       metadata:
-        name: orders
+        name: shared-orders-claim
+        namespace: postgres-shared
   managementPolicies:
   - Observe
   - Create
@@ -89,224 +73,8 @@ spec:
     kind: ClusterProviderConfig
     name: apps-dev-kubernetes
   readiness:
-    policy: SuccessfulCreate
----
-apiVersion: kubernetes.m.crossplane.io/v1alpha1
-kind: Object
-metadata:
-  annotations:
-    crossplane.io/composition-resource-name: app-secret
-  labels:
-    crossplane.io/composite: team-orders
-  name: team-orders-app-secret
-  namespace: default
-  ownerReferences:
-  - apiVersion: database.stuttgart-things.com/v1alpha1
-    blockOwnerDeletion: true
-    controller: true
-    kind: PostgresDB
-    name: team-orders
-    uid: c2dee251-3de9-5f4f-89a8-d9db69bc6d4a
-spec:
-  forProvider:
-    manifest:
-      apiVersion: external-secrets.io/v1
-      kind: ExternalSecret
-      metadata:
-        name: orders-db
-        namespace: orders
-      spec:
-        dataFrom:
-        - extract:
-            key: clusters/apps-dev/shared-orders
-        refreshInterval: 5m
-        secretStoreRef:
-          kind: ClusterSecretStore
-          name: vault-postgres
-        target:
-          creationPolicy: Owner
-          name: orders-db
-          template:
-            data:
-              database: '{{ .database }}'
-              host: '{{ .host }}'
-              password: '{{ .password }}'
-              port: '{{ .port }}'
-              uri: postgresql://{{ .username }}:{{ .password }}@{{ .host }}:{{ .port
-                }}/{{ .database }}?sslmode=require
-              username: '{{ .username }}'
-            engineVersion: v2
-  managementPolicies:
-  - '*'
-  providerConfigRef:
-    kind: ClusterProviderConfig
-    name: apps-dev-kubernetes
-  readiness:
-    policy: DeriveFromObject
----
-apiVersion: vault.stuttgart-things.com/v1alpha1
-kind: VaultSecretSet
-metadata:
-  annotations:
-    crossplane.io/composition-resource-name: credentials
-  labels:
-    crossplane.io/composite: team-orders
-  name: team-orders-credentials
-  namespace: default
-  ownerReferences:
-  - apiVersion: database.stuttgart-things.com/v1alpha1
-    blockOwnerDeletion: true
-    controller: true
-    kind: PostgresDB
-    name: team-orders
-    uid: c2dee251-3de9-5f4f-89a8-d9db69bc6d4a
-spec:
-  keepOnDelete: false
-  mount:
-    create: false
-    path: postgres
-    type: kv-v2
-  providerConfigRef:
-    kind: ClusterProviderConfig
-    name: vault-cluster-secrets
-  secrets:
-  - data:
-    - generate:
-        charset: alphanumeric
-        length: 32
-        regenerate: true
-      key: password
-    - key: username
-      value: orders
-    - key: database
-      value: orders
-    - key: host
-      value: shared-rw.postgres-shared.svc
-    - key: port
-      value: "5432"
-    deleteAllVersions: true
-    path: clusters/apps-dev/shared-orders
----
-apiVersion: kubernetes.m.crossplane.io/v1alpha1
-kind: Object
-metadata:
-  annotations:
-    crossplane.io/composition-resource-name: database
-  labels:
-    crossplane.io/composite: team-orders
-  name: team-orders-database
-  namespace: default
-  ownerReferences:
-  - apiVersion: database.stuttgart-things.com/v1alpha1
-    blockOwnerDeletion: true
-    controller: true
-    kind: PostgresDB
-    name: team-orders
-    uid: c2dee251-3de9-5f4f-89a8-d9db69bc6d4a
-spec:
-  forProvider:
-    manifest:
-      apiVersion: postgresql.cnpg.io/v1
-      kind: Database
-      metadata:
-        name: shared-orders
-        namespace: postgres-shared
-      spec:
-        cluster:
-          name: shared
-        databaseReclaimPolicy: delete
-        ensure: present
-        extensions:
-        - ensure: present
-          name: pg_trgm
-        - ensure: present
-          name: uuid-ossp
-        name: orders
-        owner: orders
-  managementPolicies:
-  - '*'
-  providerConfigRef:
-    kind: ClusterProviderConfig
-    name: apps-dev-kubernetes
-  readiness:
-    celQuery: has(object.status) && has(object.status.applied) && object.status.applied
-      && has(object.status.observedGeneration) && object.status.observedGeneration
-      == object.metadata.generation
+    celQuery: has(object.data) && has(object.data.owner) && object.data.owner == 'group:default/hill-valley'
     policy: DeriveFromCelQuery
----
-apiVersion: protection.crossplane.io/v1beta1
-kind: Usage
-metadata:
-  annotations:
-    crossplane.io/composition-resource-name: database-uses-role
-  labels:
-    crossplane.io/composite: team-orders
-  name: team-orders-database-uses-role
-  namespace: default
-  ownerReferences:
-  - apiVersion: database.stuttgart-things.com/v1alpha1
-    blockOwnerDeletion: true
-    controller: true
-    kind: PostgresDB
-    name: team-orders
-    uid: c2dee251-3de9-5f4f-89a8-d9db69bc6d4a
-spec:
-  by:
-    apiVersion: kubernetes.m.crossplane.io/v1alpha1
-    kind: Object
-    resourceRef:
-      name: team-orders-database
-  of:
-    apiVersion: kubernetes.m.crossplane.io/v1alpha1
-    kind: Object
-    resourceRef:
-      name: team-orders-role
-  reason: The role owns the database; DROP ROLE fails until it is gone.
-  replayDeletion: true
----
-apiVersion: vault.stuttgart-things.com/v1alpha1
-kind: VaultSecretSet
-metadata:
-  annotations:
-    crossplane.io/composition-resource-name: owner-credentials
-  labels:
-    crossplane.io/composite: team-orders
-  name: team-orders-owner-credentials
-  namespace: default
-  ownerReferences:
-  - apiVersion: database.stuttgart-things.com/v1alpha1
-    blockOwnerDeletion: true
-    controller: true
-    kind: PostgresDB
-    name: team-orders
-    uid: c2dee251-3de9-5f4f-89a8-d9db69bc6d4a
-spec:
-  keepOnDelete: false
-  mount:
-    create: false
-    path: postgres
-    type: kv-v2
-  providerConfigRef:
-    kind: ClusterProviderConfig
-    name: vault-cluster-secrets
-  secrets:
-  - data:
-    - key: password
-      vaultRef:
-        entry: clusters/apps-dev/shared-orders
-        key: password
-        mount: postgres
-        reread: true
-    - key: username
-      value: orders
-    - key: database
-      value: orders
-    - key: host
-      value: shared-rw.postgres-shared.svc
-    - key: port
-      value: "5432"
-    deleteAllVersions: true
-    path: groups/hill-valley/apps-dev-shared-orders
 ---
 apiVersion: kubernetes.m.crossplane.io/v1alpha1
 kind: Object
@@ -334,108 +102,6 @@ spec:
         namespace: postgres-shared
   managementPolicies:
   - Observe
-  providerConfigRef:
-    kind: ClusterProviderConfig
-    name: apps-dev-kubernetes
-  readiness:
-    policy: DeriveFromObject
----
-apiVersion: kubernetes.m.crossplane.io/v1alpha1
-kind: Object
-metadata:
-  annotations:
-    crossplane.io/composition-resource-name: role
-  labels:
-    crossplane.io/composite: team-orders
-  name: team-orders-role
-  namespace: default
-  ownerReferences:
-  - apiVersion: database.stuttgart-things.com/v1alpha1
-    blockOwnerDeletion: true
-    controller: true
-    kind: PostgresDB
-    name: team-orders
-    uid: c2dee251-3de9-5f4f-89a8-d9db69bc6d4a
-spec:
-  forProvider:
-    manifest:
-      apiVersion: postgresql.cnpg.io/v1
-      kind: DatabaseRole
-      metadata:
-        name: shared-orders
-        namespace: postgres-shared
-      spec:
-        bypassrls: false
-        cluster:
-          name: shared
-        connectionLimit: 50
-        createdb: false
-        createrole: false
-        databaseRoleReclaimPolicy: delete
-        inherit: true
-        login: true
-        name: orders
-        passwordSecret:
-          name: shared-orders
-        replication: false
-        superuser: false
-  managementPolicies:
-  - '*'
-  providerConfigRef:
-    kind: ClusterProviderConfig
-    name: apps-dev-kubernetes
-  readiness:
-    celQuery: has(object.status) && has(object.status.applied) && object.status.applied
-      && has(object.status.observedGeneration) && object.status.observedGeneration
-      == object.metadata.generation
-    policy: DeriveFromCelQuery
----
-apiVersion: kubernetes.m.crossplane.io/v1alpha1
-kind: Object
-metadata:
-  annotations:
-    crossplane.io/composition-resource-name: role-secret
-  labels:
-    crossplane.io/composite: team-orders
-  name: team-orders-role-secret
-  namespace: default
-  ownerReferences:
-  - apiVersion: database.stuttgart-things.com/v1alpha1
-    blockOwnerDeletion: true
-    controller: true
-    kind: PostgresDB
-    name: team-orders
-    uid: c2dee251-3de9-5f4f-89a8-d9db69bc6d4a
-spec:
-  forProvider:
-    manifest:
-      apiVersion: external-secrets.io/v1
-      kind: ExternalSecret
-      metadata:
-        name: shared-orders
-        namespace: postgres-shared
-      spec:
-        dataFrom:
-        - extract:
-            key: clusters/apps-dev/shared-orders
-        refreshInterval: 5m
-        secretStoreRef:
-          kind: ClusterSecretStore
-          name: vault-postgres
-        target:
-          creationPolicy: Owner
-          name: shared-orders
-          template:
-            data:
-              password: '{{ .password }}'
-              username: '{{ .username }}'
-            engineVersion: v2
-            metadata:
-              labels:
-                cnpg.io/reload: "true"
-            type: kubernetes.io/basic-auth
-  managementPolicies:
-  - '*'
   providerConfigRef:
     kind: ClusterProviderConfig
     name: apps-dev-kubernetes

@@ -1,0 +1,13 @@
+# Running since v0.1.0, no claim yet: nothing may disappear.
+apiVersion: vault.stuttgart-things.com/v1alpha1
+kind: VaultSecretSet
+metadata:
+  name: snack-voting-credentials
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: credentials
+status:
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
