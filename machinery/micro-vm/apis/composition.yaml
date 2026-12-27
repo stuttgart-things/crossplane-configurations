@@ -343,7 +343,7 @@ spec:
                 apiVersion = "v1"
                 kind = "ConfigMap"
                 metadata = {name = "owner", namespace = _ns}
-                data.users = "${_user}\n"
+                data.users = _user
             }, _created)
             # A pod of its own, outside the micro-VM: whoever has a shell in there
             # must not get at the client secret or the session key.

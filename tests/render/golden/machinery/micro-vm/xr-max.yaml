@@ -1,1 +1,541 @@
-# placeholder, seeded from the next render-golden run
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: MicroVM
+metadata:
+  name: image-scan
+  namespace: default
+spec:
+  crossplane:
+    resourceRefs:
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: image-scan-cookie-generator
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: image-scan-cookie-secret
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: image-scan-namespace
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: image-scan-owner
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: image-scan-proxy-policy
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: image-scan-proxy-service
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: image-scan-route
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: image-scan-vm-policy
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: image-scan-vm-service
+    - apiVersion: zitadel.stuttgart-things.com/v1alpha1
+      kind: ZitadelOidcClient
+      name: image-scan-oidc
+status:
+  allowedHosts:
+  - auth.docker.io
+  - ghcr.io
+  - llm.example.com
+  - mirror.gcr.io
+  - production.cloudflare.docker.com
+  - registry-1.docker.io
+  conditions:
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: WatchCircuitClosed
+    status: "True"
+    type: Responsive
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: ReconcileSuccess
+    status: "True"
+    type: Synced
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    message: 'Unready resources: cookie-generator, cookie-secret, namespace, and 7
+      more'
+    reason: Creating
+    status: "False"
+    type: Ready
+  message: ""
+  ready: false
+  url: https://microvm-image-scan.demo1.example.com
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: cookie-generator
+  labels:
+    crossplane.io/composite: image-scan
+  name: image-scan-cookie-generator
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVM
+    name: image-scan
+    uid: 11ae2002-a023-5f5d-986e-b54d90090da6
+spec:
+  forProvider:
+    manifest:
+      apiVersion: generators.external-secrets.io/v1alpha1
+      kind: Password
+      metadata:
+        name: session-cookie
+        namespace: microvm-image-scan
+      spec:
+        allowRepeat: true
+        digits: 8
+        length: 32
+        noUpper: false
+        symbols: 0
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: cookie-secret
+  labels:
+    crossplane.io/composite: image-scan
+  name: image-scan-cookie-secret
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVM
+    name: image-scan
+    uid: 11ae2002-a023-5f5d-986e-b54d90090da6
+spec:
+  forProvider:
+    manifest:
+      apiVersion: external-secrets.io/v1
+      kind: ExternalSecret
+      metadata:
+        name: session-cookie
+        namespace: microvm-image-scan
+      spec:
+        dataFrom:
+        - sourceRef:
+            generatorRef:
+              apiVersion: generators.external-secrets.io/v1alpha1
+              kind: Password
+              name: session-cookie
+        refreshInterval: "0"
+        target:
+          creationPolicy: Owner
+          name: session-cookie
+          template:
+            data:
+              OAUTH2_PROXY_COOKIE_SECRET: '{{ .password }}'
+            engineVersion: v2
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: DeriveFromObject
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: namespace
+  labels:
+    crossplane.io/composite: image-scan
+  name: image-scan-namespace
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVM
+    name: image-scan
+    uid: 11ae2002-a023-5f5d-986e-b54d90090da6
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        labels:
+          pod-security.kubernetes.io/enforce: baseline
+        name: microvm-image-scan
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: zitadel.stuttgart-things.com/v1alpha1
+kind: ZitadelOidcClient
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: oidc-client
+  labels:
+    crossplane.io/composite: image-scan
+  name: image-scan-oidc
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVM
+    name: image-scan
+    uid: 11ae2002-a023-5f5d-986e-b54d90090da6
+spec:
+  app:
+    idTokenUserinfoAssertion: true
+    name: microvm-demo1-image-scan
+    postLogoutRedirectUris:
+    - https://microvm-image-scan.demo1.example.com/
+    redirectUris:
+    - https://microvm-image-scan.demo1.example.com/oauth2/callback
+  project: micro-vm
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: default
+  releaseOnDelete: false
+  vault:
+    mount: cicd
+    path: microvm-demo1-image-scan-oidc
+    providerConfigRef:
+      kind: ClusterProviderConfig
+      name: vault-cluster-secrets
+  zitadel:
+    credentialsSecretRef:
+      key: terraform.tfvars
+      name: zitadel-terraform
+    domain: zitadel.example.com
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: owner
+  labels:
+    crossplane.io/composite: image-scan
+  name: image-scan-owner
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVM
+    name: image-scan
+    uid: 11ae2002-a023-5f5d-986e-b54d90090da6
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      data:
+        users: jdoe
+      kind: ConfigMap
+      metadata:
+        name: owner
+        namespace: microvm-image-scan
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: proxy-policy
+  labels:
+    crossplane.io/composite: image-scan
+  name: image-scan-proxy-policy
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVM
+    name: image-scan
+    uid: 11ae2002-a023-5f5d-986e-b54d90090da6
+spec:
+  forProvider:
+    manifest:
+      apiVersion: cilium.io/v2
+      kind: CiliumNetworkPolicy
+      metadata:
+        name: oauth2-proxy
+        namespace: microvm-image-scan
+      spec:
+        egress:
+        - toEndpoints:
+          - matchLabels:
+              k8s:io.kubernetes.pod.namespace: kube-system
+              k8s:k8s-app: kube-dns
+          toPorts:
+          - ports:
+            - port: "53"
+              protocol: ANY
+            rules:
+              dns:
+              - matchName: zitadel.example.com
+              - matchName: vscode.microvm-image-scan.svc.cluster.local
+        - toFQDNs:
+          - matchName: zitadel.example.com
+          toPorts:
+          - ports:
+            - port: "443"
+              protocol: TCP
+        - toEndpoints:
+          - matchLabels:
+              app.kubernetes.io/component: vscode
+              app.kubernetes.io/instance: image-scan
+              app.kubernetes.io/name: micro-vm
+          toPorts:
+          - ports:
+            - port: "8080"
+              protocol: TCP
+        endpointSelector:
+          matchLabels:
+            app.kubernetes.io/component: oauth2-proxy
+            app.kubernetes.io/instance: image-scan
+            app.kubernetes.io/name: micro-vm
+        ingress:
+        - fromEntities:
+          - ingress
+          - host
+          toPorts:
+          - ports:
+            - port: "4180"
+              protocol: TCP
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: proxy-service
+  labels:
+    crossplane.io/composite: image-scan
+  name: image-scan-proxy-service
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVM
+    name: image-scan
+    uid: 11ae2002-a023-5f5d-986e-b54d90090da6
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: oauth2-proxy
+        namespace: microvm-image-scan
+      spec:
+        ports:
+        - name: http
+          port: 4180
+          targetPort: http
+        selector:
+          app.kubernetes.io/component: oauth2-proxy
+          app.kubernetes.io/instance: image-scan
+          app.kubernetes.io/name: micro-vm
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: route
+  labels:
+    crossplane.io/composite: image-scan
+  name: image-scan-route
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVM
+    name: image-scan
+    uid: 11ae2002-a023-5f5d-986e-b54d90090da6
+spec:
+  forProvider:
+    manifest:
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata:
+        name: vscode
+        namespace: microvm-image-scan
+      spec:
+        hostnames:
+        - microvm-image-scan.demo1.example.com
+        parentRefs:
+        - name: demo1-gateway
+          namespace: default
+          sectionName: https
+        rules:
+        - backendRefs:
+          - name: oauth2-proxy
+            port: 4180
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    celQuery: has(object.status) && has(object.status.parents) && object.status.parents.exists(p,
+      p.conditions.exists(c, c.type == 'Accepted' && c.status == 'True'))
+    policy: DeriveFromCelQuery
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: vm-policy
+  labels:
+    crossplane.io/composite: image-scan
+  name: image-scan-vm-policy
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVM
+    name: image-scan
+    uid: 11ae2002-a023-5f5d-986e-b54d90090da6
+spec:
+  forProvider:
+    manifest:
+      apiVersion: cilium.io/v2
+      kind: CiliumNetworkPolicy
+      metadata:
+        name: vscode
+        namespace: microvm-image-scan
+      spec:
+        egress:
+        - toEndpoints:
+          - matchLabels:
+              k8s:io.kubernetes.pod.namespace: kube-system
+              k8s:k8s-app: kube-dns
+          toPorts:
+          - ports:
+            - port: "53"
+              protocol: ANY
+            rules:
+              dns:
+              - matchName: auth.docker.io
+              - matchName: ghcr.io
+              - matchName: llm.example.com
+              - matchName: mirror.gcr.io
+              - matchName: production.cloudflare.docker.com
+              - matchName: registry-1.docker.io
+        - toFQDNs:
+          - matchName: auth.docker.io
+          - matchName: ghcr.io
+          - matchName: llm.example.com
+          - matchName: mirror.gcr.io
+          - matchName: production.cloudflare.docker.com
+          - matchName: registry-1.docker.io
+          toPorts:
+          - ports:
+            - port: "443"
+              protocol: TCP
+        endpointSelector:
+          matchLabels:
+            app.kubernetes.io/component: vscode
+            app.kubernetes.io/instance: image-scan
+            app.kubernetes.io/name: micro-vm
+        ingress:
+        - fromEndpoints:
+          - matchLabels:
+              app.kubernetes.io/component: oauth2-proxy
+              app.kubernetes.io/instance: image-scan
+              app.kubernetes.io/name: micro-vm
+          toPorts:
+          - ports:
+            - port: "8080"
+              protocol: TCP
+        - fromEntities:
+          - host
+          toPorts:
+          - ports:
+            - port: "8080"
+              protocol: TCP
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: vm-service
+  labels:
+    crossplane.io/composite: image-scan
+  name: image-scan-vm-service
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVM
+    name: image-scan
+    uid: 11ae2002-a023-5f5d-986e-b54d90090da6
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: vscode
+        namespace: microvm-image-scan
+      spec:
+        ports:
+        - name: http
+          port: 8080
+          targetPort: http
+        selector:
+          app.kubernetes.io/component: vscode
+          app.kubernetes.io/instance: image-scan
+          app.kubernetes.io/name: micro-vm
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate
