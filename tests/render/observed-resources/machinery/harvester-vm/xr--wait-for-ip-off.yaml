@@ -1,6 +1,6 @@
+---
 # #614: image without a guest agent, vm.waitForIP: false (xr-overlays/).
 # Expected: Ready=True without an IP.
----
 apiVersion: resources.stuttgart-things.com/v1alpha1
 kind: VolumeClaim
 metadata:

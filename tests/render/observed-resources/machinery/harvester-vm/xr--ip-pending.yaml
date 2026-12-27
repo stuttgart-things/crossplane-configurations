@@ -1,6 +1,6 @@
+---
 # #614: everything composed is Ready, the VM runs, the guest agent has not
 # reported yet. Expected: Ready=False, and dev9-vmi is the only unready resource.
----
 apiVersion: resources.stuttgart-things.com/v1alpha1
 kind: VolumeClaim
 metadata:

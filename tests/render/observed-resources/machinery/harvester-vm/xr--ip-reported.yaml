@@ -1,6 +1,6 @@
+---
 # #614: as xr--ip-pending, but the agent has reported. Expected: Ready=True and
 # the IP on status.share.ip in the same render.
----
 apiVersion: resources.stuttgart-things.com/v1alpha1
 kind: VolumeClaim
 metadata:

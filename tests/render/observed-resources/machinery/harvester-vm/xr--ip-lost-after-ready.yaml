@@ -1,6 +1,6 @@
+---
 # #614: guest reboot. Same observed state as xr--ip-pending, but the XR was Ready
 # (xr-overlays/). Expected: it stays Ready=True without an IP.
----
 apiVersion: resources.stuttgart-things.com/v1alpha1
 kind: VolumeClaim
 metadata:

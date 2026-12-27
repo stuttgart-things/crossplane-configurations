@@ -1,7 +1,7 @@
+---
 # #614: ansible enabled, no IP, no AnsibleRun yet, on an XR that was Ready before
 # (ansible switched on later, xr-overlays/). Expected: Ready=False, because the
 # pending run is not composed yet; the latch does not apply.
----
 apiVersion: resources.stuttgart-things.com/v1alpha1
 kind: VolumeClaim
 metadata:

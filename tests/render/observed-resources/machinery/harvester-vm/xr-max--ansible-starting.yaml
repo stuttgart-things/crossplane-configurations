@@ -1,6 +1,6 @@
+---
 # #614: the IP has just arrived. Expected: the AnsibleRun is composed in the same
 # render and is the only unready resource, so Ready never flashes up before it.
----
 apiVersion: resources.stuttgart-things.com/v1alpha1
 kind: VolumeClaim
 metadata:

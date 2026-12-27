@@ -1,5 +1,5 @@
-# #614: the play has succeeded. Expected: Ready=True.
 ---
+# #614: the play has succeeded. Expected: Ready=True.
 apiVersion: resources.stuttgart-things.com/v1alpha1
 kind: VolumeClaim
 metadata:

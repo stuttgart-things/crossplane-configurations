@@ -120,7 +120,7 @@ spec:
   ansiblePlaybooks:
   - sthings.baseos.setup
   ansibleVarsInventory:
-  - all+["10.31.104.9"]
+  - all+["10.31.104.50"]
   crossplaneNamespace: default
   crossplaneObjectName: harvester-vm-max-ansible
   crossplaneProviderConfig: in-cluster
