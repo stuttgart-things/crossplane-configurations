@@ -51,6 +51,7 @@ status:
   - auth.docker.io
   - llm.example.com
   - production.cloudflare.docker.com
+  - production.cloudfront.docker.com
   - registry-1.docker.io
   conditions:
   - lastTransitionTime: "2024-01-01T00:00:00Z"
@@ -677,7 +678,7 @@ spec:
               - name: ndots
                 value: "1"
             enableServiceLinks: false
-            runtimeClassName: kata-qemu
+            runtimeClassName: kata
             securityContext:
               fsGroup: 1000
               runAsGroup: 1000
@@ -740,11 +741,13 @@ spec:
               - matchName: auth.docker.io
               - matchName: llm.example.com
               - matchName: production.cloudflare.docker.com
+              - matchName: production.cloudfront.docker.com
               - matchName: registry-1.docker.io
         - toFQDNs:
           - matchName: auth.docker.io
           - matchName: llm.example.com
           - matchName: production.cloudflare.docker.com
+          - matchName: production.cloudfront.docker.com
           - matchName: registry-1.docker.io
           toPorts:
           - ports:

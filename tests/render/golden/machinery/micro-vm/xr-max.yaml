@@ -43,7 +43,9 @@ status:
   - ghcr.io
   - llm.example.com
   - mirror.gcr.io
+  - pkg-containers.githubusercontent.com
   - production.cloudflare.docker.com
+  - production.cloudfront.docker.com
   - registry-1.docker.io
   conditions:
   - lastTransitionTime: "2024-01-01T00:00:00Z"
@@ -457,14 +459,18 @@ spec:
               - matchName: ghcr.io
               - matchName: llm.example.com
               - matchName: mirror.gcr.io
+              - matchName: pkg-containers.githubusercontent.com
               - matchName: production.cloudflare.docker.com
+              - matchName: production.cloudfront.docker.com
               - matchName: registry-1.docker.io
         - toFQDNs:
           - matchName: auth.docker.io
           - matchName: ghcr.io
           - matchName: llm.example.com
           - matchName: mirror.gcr.io
+          - matchName: pkg-containers.githubusercontent.com
           - matchName: production.cloudflare.docker.com
+          - matchName: production.cloudfront.docker.com
           - matchName: registry-1.docker.io
           toPorts:
           - ports:

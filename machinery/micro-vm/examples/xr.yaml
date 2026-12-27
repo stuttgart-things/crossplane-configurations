@@ -8,5 +8,5 @@ spec:
   size: S
   clusterName: demo1
   owner: user:default/jdoe
-  runtimeClassName: kata-qemu
+  runtimeClassName: kata
   environmentConfig: default

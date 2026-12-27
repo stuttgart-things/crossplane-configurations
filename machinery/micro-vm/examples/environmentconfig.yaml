@@ -21,6 +21,8 @@ data:
   baseHosts:
     - registry-1.docker.io
     - auth.docker.io
+    # Docker Hub sends the layers from one of these.
+    - production.cloudfront.docker.com
     - production.cloudflare.docker.com
     - llm.example.com
   oidc:

@@ -4,9 +4,9 @@ A throwaway micro-VM with VS Code in the browser, from a namespaced `MicroVM` XR
 a pod with its own kernel ([Kata Containers](https://katacontainers.io/)), a
 ZITADEL login in front, and egress that is closed except for a list of host names.
 
-> **Not tested on a cluster yet.** Kata is still being tried out
-> ([stuttgart-things#5771](https://github.com/stuttgart-things/stuttgart-things/issues/5771)).
-> What has to be checked is under [Open](#open).
+> **Partly tested, 2026-12-27:** the rendered namespace, policies, micro-VM and its
+> Service ran on `kata-labul` (Kata 4.3.1, Cilium 1.19.5), applied with kubectl.
+> Not tested: the XR through Crossplane, the login, the route. See [Open](#open).
 
 ```yaml
 apiVersion: resources.stuttgart-things.com/v1alpha1
@@ -29,7 +29,7 @@ spec:
 | `allowedHosts` | more hosts to reach on port 443, exact names. The one field meant to change |
 | `owner` | `user:default/<name>`, the only one who may log in. Immutable |
 | `clusterName` | where it runs, through `ClusterProviderConfig` `<clusterName>-kubernetes`. Immutable |
-| `runtimeClassName` | Kata RuntimeClass, default `kata-qemu` |
+| `runtimeClassName` | Kata RuntimeClass, default `kata` |
 | `environmentConfig` | the lab's values, see [`examples/environmentconfig.yaml`](examples/environmentconfig.yaml) |
 
 ## What it composes
@@ -71,7 +71,8 @@ plus `spec.allowedHosts`, on port 443. No other name resolves.
 
 Target cluster:
 
-- Kata Containers and its RuntimeClass
+- Kata Containers and its RuntimeClass. `infra/kata` in stuttgart-things/flux
+  installs it as `kata`
 - Cilium with its DNS proxy. With kube-proxy replacement, Kata needs
   `socketLB.hostNamespaceOnly=true`
   ([Cilium docs](https://docs.cilium.io/en/stable/network/kubernetes/kata/), also
@@ -91,7 +92,10 @@ Management cluster:
   `micro-vm.resources.stuttgart-things.com/environment`
 
 `image` must start code-server and run as user 1000. The plain code-server image
-has no build tools and no scanner.
+has no build tools and no scanner. An image with rootless BuildKit needs
+`newuidmap` and `newgidmap` with the setuid bit (`chmod 4755`), not with file
+capabilities: Kata's virtiofs drops those, and the build stops with `newuidmap:
+Could not set caps`.
 
 ## Lifetime
 
@@ -99,11 +103,17 @@ There is no expiry here. An order gets one from machinery-order-service (ADR 000
 
 ## Open
 
-- [ ] VS Code starts under Kata, `uname -r` differs from the node
-- [ ] an image build without `privileged` works under Pod Security `baseline`
+- [x] VS Code starts under Kata, `uname -r` differs from the node
+- [x] only the named hosts are reachable; the Kubernetes API, the node and plain IPs
+      are not. A host added to the policy works without a new pod
+- [x] only the oauth2-proxy's labels get through to VS Code
+- [ ] an image build without `privileged` in this pod. It works under Kata and Pod
+      Security `baseline` with the BuildKit image (`tests/kata` in
+      stuttgart-things), the image for this pod is still missing
 - [ ] oauth2-proxy accepts `preferred_username` in its list of users
 - [ ] the ZITADEL client is ready fast enough
-- [ ] the hosts the base registry and Trivy really use
+- [x] the hosts Docker Hub uses: `production.cloudfront.docker.com` for the layers
+- [ ] a Trivy scan with `mirror.gcr.io` added
 
 ## Examples
 

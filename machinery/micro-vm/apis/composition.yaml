@@ -52,7 +52,7 @@ spec:
 
             # XRD defaults are repeated here: `crossplane render` applies none.
             _cluster = _spec.clusterName
-            _runtimeClass = _spec?.runtimeClassName or "kata-qemu"
+            _runtimeClass = _spec?.runtimeClassName or "kata"
             _sizes = {
                 S = {cpu = "2", memory = "4Gi", disk = "20Gi"}
                 M = {cpu = "4", memory = "8Gi", disk = "40Gi"}

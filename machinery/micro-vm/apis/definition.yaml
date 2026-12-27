@@ -78,7 +78,7 @@ spec:
                 runtimeClassName:
                   type: string
                   minLength: 1
-                  default: kata-qemu
+                  default: kata
                   description: Kata RuntimeClass on that cluster.
                 environmentConfig:
                   type: string
