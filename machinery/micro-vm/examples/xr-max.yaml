@@ -1,0 +1,16 @@
+---
+# Every field. The two hosts are where Trivy gets its database.
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: MicroVM
+metadata:
+  name: image-scan
+  namespace: default
+spec:
+  size: M
+  allowedHosts:
+    - mirror.gcr.io
+    - ghcr.io
+  owner: user:default/jdoe
+  clusterName: demo1
+  runtimeClassName: kata-clh
+  environmentConfig: default

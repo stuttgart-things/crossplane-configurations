@@ -45,6 +45,7 @@ graph LR
   end
   subgraph machinery
     n_harvester_vm["harvester-vm<br/><i>HarvesterVM</i>"]
+    n_micro_vm["micro-vm<br/><i>MicroVM</i>"]
     n_proxmox_vm["proxmox-vm<br/><i>ProxmoxVM</i>"]
     n_proxmoxvm["proxmoxvm<br/><i>NativeProxmoxVM</i>"]
     n_rancher_cluster["rancher-cluster<br/><i>RancherCluster</i>"]
@@ -75,6 +76,7 @@ graph LR
   n_harvester_vm --> n_ansible_run
   n_harvester_vm --> n_cloud_config
   n_harvester_vm --> n_volume_claim
+  n_micro_vm --> n_zitadel_oidc_client
   n_packer_release --> n_packer_build
   n_packer_release --> n_vm_provision
   n_platform --> n_cni
@@ -100,7 +102,7 @@ graph LR
 
 Not in the graph (12): `argocd-cluster`, `capability`, `cilium`, `cluster-backup`, `github-arc-controller`, `github-runner-set`, `minio`, `namespace`, `postgres-cluster`, `scheduled-run`, `tofu-run`, `vault-config` — neither depends on a Configuration of this repo nor is depended on by one.
 
-Entry points (nothing in this repo depends on them): `cluster`, `packer-release`, `postgres-db`, `virtual-machine`, `vm-batch`.
+Entry points (nothing in this repo depends on them): `cluster`, `micro-vm`, `packer-release`, `postgres-db`, `virtual-machine`, `vm-batch`.
 
 ## What each one is
 
@@ -134,6 +136,7 @@ Entry points (nothing in this repo depends on them): `cluster`, `packer-release`
 | k8s | [namespace](../../k8s/namespace/) | `ManagedNamespace` | `resources.stuttgart-things.com` | Namespaced | v0.1.2 | — |
 | k8s | [volume-claim](../../k8s/volume-claim/) | `VolumeClaim` | `resources.stuttgart-things.com` | Namespaced | v0.1.0 | — |
 | machinery | [harvester-vm](../../machinery/harvester-vm/) | `HarvesterVM` | `resources.stuttgart-things.com` | Namespaced | v0.2.1 | `ansible-run`, `cloud-config`, `volume-claim` |
+| machinery | [micro-vm](../../machinery/micro-vm/) | `MicroVM` | `resources.stuttgart-things.com` | Namespaced | v0.1.0 | `zitadel-oidc-client` |
 | machinery | [proxmox-vm](../../machinery/proxmox-vm/) | `ProxmoxVM` | `resources.stuttgart-things.com` | Namespaced | v0.2.0 | — |
 | machinery | [proxmoxvm](../../machinery/proxmoxvm/) | `NativeProxmoxVM` | `resources.stuttgart-things.com` | Namespaced | v0.22.0 | `ansible-run` |
 | machinery | [rancher-cluster](../../machinery/rancher-cluster/) | `RancherCluster` | `resources.stuttgart-things.com` | Namespaced | v0.13.0 | `vault-auth` |
@@ -184,6 +187,7 @@ diagrams can see.
 | `namespace` | go-templating → auto-ready | inline |
 | `volume-claim` | go-templating → auto-ready | inline |
 | `harvester-vm` | environment-configs → patch-and-transform → patch-and-transform → go-templating → auto-ready | inline |
+| `micro-vm` | environment-configs → kcl → auto-ready | inline |
 | `proxmox-vm` | environment-configs → patch-and-transform | inline |
 | `proxmoxvm` | environment-configs → kcl → kcl → auto-ready | inline |
 | `rancher-cluster` | environment-configs → go-templating → auto-ready | inline |
@@ -230,6 +234,7 @@ diagrams can see.
 | `namespace` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-go-templating`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
 | `volume-claim` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-go-templating`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
 | `harvester-vm` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-environment-configs`<br/>`xpkg.crossplane.io/crossplane-contrib/function-go-templating`<br/>`xpkg.crossplane.io/crossplane-contrib/function-patch-and-transform`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
+| `micro-vm` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-environment-configs`<br/>`xpkg.crossplane.io/crossplane-contrib/function-kcl`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
 | `proxmox-vm` | `xpkg.crossplane.io/crossplane-contrib/function-environment-configs`<br/>`xpkg.crossplane.io/crossplane-contrib/function-patch-and-transform`<br/>`xpkg.upbound.io/upbound/provider-opentofu` |
 | `proxmoxvm` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-environment-configs`<br/>`xpkg.crossplane.io/crossplane-contrib/function-kcl`<br/>`xpkg.upbound.io/valkiriaaquaticamendi/provider-proxmox-bpg` |
 | `rancher-cluster` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-environment-configs`<br/>`xpkg.crossplane.io/crossplane-contrib/function-go-templating`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
@@ -246,7 +251,7 @@ diagrams can see.
 
 ## What this deliberately does not show
 
-**Which managed resources an XR composes.** 13 of 41 Configurations delegate their Composition body to a KCL
+**Which managed resources an XR composes.** 13 of 42 Configurations delegate their Composition body to a KCL
 module (see the table above), so their children are not in this repo at
 all. For the rest the body is inline, but reading kinds out of it means
 pattern-matching a template — and the first draft of this generator did

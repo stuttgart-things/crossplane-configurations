@@ -1,0 +1,36 @@
+---
+apiVersion: meta.pkg.crossplane.io/v1
+kind: Configuration
+metadata:
+  name: micro-vm
+  annotations:
+    meta.crossplane.io/version: v0.1.0
+    meta.crossplane.io/maintainer: patrick.hermann@sva.de
+    meta.crossplane.io/source: github.com/stuttgart-things/crossplane-configurations
+    meta.crossplane.io/license: Apache-2.0
+    meta.crossplane.io/description: |
+      A throwaway micro-VM (Kata Containers) with VS Code in the browser, from
+      a namespaced `MicroVM` XR. ZITADEL login, egress closed but for a list of
+      host names.
+    meta.crossplane.io/readme: |
+      # micro-vm
+
+      Composes a pod with a Kata RuntimeClass running VS Code, an oauth2-proxy
+      in front of it that lets only the owner in, an HTTPRoute, and Cilium
+      policies that open egress by host name. `spec.allowedHosts` is the one
+      field meant to change on a running micro-VM. Deleting the XR removes
+      everything, the ZITADEL client included.
+spec:
+  crossplane:
+    version: ">=v2.1.3"
+  dependsOn:
+    - provider: xpkg.crossplane.io/crossplane-contrib/provider-kubernetes
+      version: ">=v1.2.0,<v2.0.0"
+    - configuration: ghcr.io/stuttgart-things/crossplane-configurations/zitadel-oidc-client
+      version: ">=v0.3.0,<v1.0.0"
+    - function: xpkg.crossplane.io/crossplane-contrib/function-environment-configs
+      version: ">=v0.7.0,<v0.8.0"
+    - function: xpkg.crossplane.io/crossplane-contrib/function-kcl
+      version: ">=v0.12.0,<v0.13.0"
+    - function: xpkg.crossplane.io/crossplane-contrib/function-auto-ready
+      version: ">=v0.6.5,<v0.7.0"

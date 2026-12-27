@@ -1,0 +1,12 @@
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: MicroVM
+metadata:
+  name: image-build
+  namespace: default
+spec:
+  size: S
+  clusterName: demo1
+  owner: user:default/jdoe
+  runtimeClassName: kata-qemu
+  environmentConfig: default

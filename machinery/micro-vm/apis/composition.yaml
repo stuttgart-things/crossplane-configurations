@@ -1,0 +1,473 @@
+---
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: micro-vm
+  labels:
+    crossplane.io/xrd: microvms.resources.stuttgart-things.com
+spec:
+  compositeTypeRef:
+    apiVersion: resources.stuttgart-things.com/v1alpha1
+    kind: MicroVM
+  mode: Pipeline
+  pipeline:
+    - step: load-environment
+      functionRef:
+        name: function-environment-configs
+      input:
+        apiVersion: environmentconfigs.fn.crossplane.io/v1beta1
+        kind: Input
+        spec:
+          environmentConfigs:
+            - type: Selector
+              selector:
+                matchLabels:
+                  - key: micro-vm.resources.stuttgart-things.com/environment
+                    type: FromCompositeFieldPath
+                    valueFromFieldPath: spec.environmentConfig
+
+    - step: render
+      functionRef:
+        name: function-kcl
+      input:
+        apiVersion: krm.kcl.dev/v1alpha1
+        kind: KCLInput
+        metadata:
+          name: micro-vm
+        spec:
+          source: | # pragma: allowlist secret
+            oxr = option("params").oxr
+            _ocds = option("params")?.ocds or {}
+            _ctx = option("params")?.ctx or {}
+            _env = _ctx?["apiextensions.crossplane.io/environment"] or {}
+
+            _xr = oxr.metadata.name
+            _xrNs = oxr.metadata?.namespace or "crossplane-system"
+            _spec = oxr.spec
+
+            # Service, label and host names are built from it: `microvm-` and the
+            # name have to fit into one DNS label.
+            assert len(_xr) <= 40, "metadata.name must have at most 40 characters, got ${_xr}"
+            assert _env?.clusterDomain, "the EnvironmentConfig for spec.environmentConfig has no clusterDomain"
+
+            # XRD defaults are repeated here: `crossplane render` applies none.
+            _cluster = _spec.clusterName
+            _runtimeClass = _spec?.runtimeClassName or "kata-qemu"
+            _sizes = {
+                S = {cpu = "2", memory = "4Gi", disk = "20Gi"}
+                M = {cpu = "4", memory = "8Gi", disk = "40Gi"}
+            }
+            _size = _sizes[_spec?.size or "S"]
+            _user = _spec.owner.split("/")[1]
+
+            _ns = "microvm-${_xr}"
+            # One label below the cluster's domain, so its wildcard certificate fits.
+            _host = "microvm-${_xr}.${_cluster}.${_env.clusterDomain}"
+            _url = "https://${_host}"
+            _gateway = _env?.gateway or {}
+            _oidc = _env.oidc
+            _vault = _env.vault
+            _ca = _env?.caConfigMap or {}
+            _caFile = "/etc/lab-ca/{}".format(_ca?.key or "trust-bundle.pem")
+
+            # A comprehension instead of a dict merge: `|` on equal keys renders
+            # nothing at all.
+            _base = _env?.baseHosts or []
+            _hosts = sorted(_base + [h for h in (_spec?.allowedHosts or []) if h not in _base])
+
+            _object = lambda key: str, manifest: any, readiness: any -> any {
+                {
+                    apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                    kind = "Object"
+                    metadata = {
+                        name = "{}-{}".format(_xr, key)
+                        namespace = _xrNs
+                        annotations = {"krm.kcl.dev/composition-resource-name" = key}
+                    }
+                    spec = {
+                        managementPolicies = ["*"]
+                        providerConfigRef = {kind = "ClusterProviderConfig", name = "{}-kubernetes".format(_cluster)}
+                        readiness = readiness
+                        forProvider.manifest = manifest
+                    }
+                }
+            }
+            _created = {policy = "SuccessfulCreate"}
+            _derived = {policy = "DeriveFromObject"}
+            # A Deployment has no Ready condition.
+            _available = {
+                policy = "DeriveFromCelQuery"
+                celQuery = "has(object.status) && has(object.status.availableReplicas) && object.status.availableReplicas >= 1 && has(object.status.observedGeneration) && object.status.observedGeneration == object.metadata.generation"
+            }
+            _isReady = lambda key: str -> bool {
+                len([
+                    c for c in (_ocds?[key]?.Resource?.status?.conditions or [])
+                    if c?.type == "Ready" and c?.status == "True"
+                ]) > 0
+            }
+
+            _labels = lambda component: str -> any {
+                {
+                    "app.kubernetes.io/name" = "micro-vm"
+                    "app.kubernetes.io/instance" = _xr
+                    "app.kubernetes.io/component" = component
+                }
+            }
+            _caVolumes = [{name = "lab-ca", configMap.name = _ca.name}] if _ca?.name else []
+            _caMounts = [{name = "lab-ca", mountPath = "/etc/lab-ca", readOnly = True}] if _ca?.name else []
+
+            # Deleted with the XR, and everything in it.
+            _namespace = _object("namespace", {
+                apiVersion = "v1"
+                kind = "Namespace"
+                metadata = {
+                    name = _ns
+                    # baseline, not restricted: a rootless image build needs setuid
+                    # newuidmap. It still refuses privileged and host access.
+                    labels = {"pod-security.kubernetes.io/enforce" = "baseline"}
+                }
+            }, _created)
+
+            # --- network ------------------------------------------------------
+            _dns = lambda names: [str] -> any {
+                {
+                    toEndpoints = [{matchLabels = {
+                        "k8s:io.kubernetes.pod.namespace" = "kube-system"
+                        "k8s:k8s-app" = "kube-dns"
+                    }}]
+                    toPorts = [{
+                        ports = [{port = "53", protocol = "ANY"}]
+                        # Only these names resolve. Cilium learns the IPs for
+                        # toFQDNs from the answers.
+                        rules.dns = [{matchName = n} for n in names]
+                    }]
+                }
+            }
+            _https = lambda names: [str] -> any {
+                {
+                    toFQDNs = [{matchName = n} for n in names]
+                    toPorts = [{ports = [{port = "443", protocol = "TCP"}]}]
+                }
+            }
+            _policy = lambda key: str, component: str, ingress: any, egress: any -> any {
+                _object(key, {
+                    apiVersion = "cilium.io/v2"
+                    kind = "CiliumNetworkPolicy"
+                    metadata = {name = component, namespace = _ns}
+                    spec = {
+                        endpointSelector.matchLabels = _labels(component)
+                        ingress = ingress
+                        egress = egress
+                    }
+                }, _created)
+            }
+            # Without an open host the egress is one empty rule: it matches nothing
+            # and still denies the rest. An empty list would leave egress open.
+            _vmPolicy = _policy("vm-policy", "vscode", [
+                {
+                    fromEndpoints = [{matchLabels = _labels("oauth2-proxy")}]
+                    toPorts = [{ports = [{port = "8080", protocol = "TCP"}]}]
+                }
+                # The kubelet's probes.
+                {
+                    fromEntities = ["host"]
+                    toPorts = [{ports = [{port = "8080", protocol = "TCP"}]}]
+                }
+            ], [_dns(_hosts), _https(_hosts)] if _hosts else [{}])
+            _proxyPolicy = _policy("proxy-policy", "oauth2-proxy", [{
+                fromEntities = ["ingress", "host"]
+                toPorts = [{ports = [{port = "4180", protocol = "TCP"}]}]
+            }], [
+                _dns([_oidc.domain, "vscode.${_ns}.svc.cluster.local"])
+                _https([_oidc.domain])
+                {
+                    toEndpoints = [{matchLabels = _labels("vscode")}]
+                    toPorts = [{ports = [{port = "8080", protocol = "TCP"}]}]
+                }
+            ])
+
+            # --- the micro-VM -------------------------------------------------
+            _vm = _object("vm", {
+                apiVersion = "apps/v1"
+                kind = "Deployment"
+                metadata = {name = "vscode", namespace = _ns, labels = _labels("vscode")}
+                spec = {
+                    replicas = 1
+                    strategy.type = "Recreate"
+                    selector.matchLabels = _labels("vscode")
+                    template = {
+                        metadata.labels = _labels("vscode")
+                        spec = {
+                            runtimeClassName = _runtimeClass
+                            automountServiceAccountToken = False
+                            enableServiceLinks = False
+                            # Names with a dot are asked as they are: with the
+                            # default of 5 the search domains come first, and the
+                            # policy refuses those.
+                            dnsConfig.options = [{name = "ndots", value = "1"}]
+                            securityContext = {
+                                runAsNonRoot = True
+                                runAsUser = 1000
+                                runAsGroup = 1000
+                                fsGroup = 1000
+                            }
+                            containers = [{
+                                name = "vscode"
+                                image = _env.image
+                                # No login here: only the oauth2-proxy gets through.
+                                args = [
+                                    "--auth=none"
+                                    "--bind-addr=0.0.0.0:8080"
+                                    "--disable-telemetry"
+                                    "--disable-update-check"
+                                    "/home/coder"
+                                ]
+                                if _ca?.name:
+                                    env = [
+                                        {name = "SSL_CERT_FILE", value = _caFile}
+                                        {name = "NODE_EXTRA_CA_CERTS", value = _caFile}
+                                    ]
+                                ports = [{name = "http", containerPort = 8080}]
+                                readinessProbe = {
+                                    httpGet = {path = "/healthz", port = "http"}
+                                    periodSeconds = 3
+                                }
+                                # Kata sizes the VM by the limits.
+                                resources = {
+                                    requests = {cpu = "500m", memory = _size.memory}
+                                    limits = {cpu = _size.cpu, memory = _size.memory}
+                                }
+                                volumeMounts = [{name = "home", mountPath = "/home/coder"}] + _caMounts
+                            }]
+                            volumes = [{name = "home", emptyDir.sizeLimit = _size.disk}] + _caVolumes
+                        }
+                    }
+                }
+            }, _available)
+            _service = lambda key: str, name: str, port: int -> any {
+                _object(key, {
+                    apiVersion = "v1"
+                    kind = "Service"
+                    metadata = {name = name, namespace = _ns}
+                    spec = {
+                        selector = _labels(name)
+                        ports = [{name = "http", port = port, targetPort = "http"}]
+                    }
+                }, _created)
+            }
+
+            # --- login --------------------------------------------------------
+            # One segment below the mount: the lab's writer policies end in `+`.
+            _entry = "microvm-${_cluster}-${_xr}-oidc"
+            _client = {
+                apiVersion = "zitadel.stuttgart-things.com/v1alpha1"
+                kind = "ZitadelOidcClient"
+                metadata = {
+                    name = "{}-oidc".format(_xr)
+                    namespace = _xrNs
+                    annotations = {"krm.kcl.dev/composition-resource-name" = "oidc-client"}
+                }
+                spec = {
+                    providerConfigRef = {kind = "ClusterProviderConfig", name = _oidc?.stateProviderConfigName or "default"}
+                    zitadel = {
+                        domain = _oidc.domain
+                        if _oidc?.orgId:
+                            orgId = str(_oidc.orgId)
+                        credentialsSecretRef = {
+                            name = _oidc?.credentialsSecretName or "zitadel-terraform"
+                            key = _oidc?.credentialsSecretKey or "terraform.tfvars"
+                        }
+                    }
+                    project = _oidc.project
+                    app = {
+                        name = "microvm-${_cluster}-${_xr}"
+                        redirectUris = ["${_url}/oauth2/callback"]
+                        postLogoutRedirectUris = ["${_url}/"]
+                        # preferred_username has to be in the ID token.
+                        idTokenUserinfoAssertion = True
+                    }
+                    vault = {
+                        providerConfigRef = {kind = "ClusterProviderConfig", name = _vault.providerConfigName}
+                        mount = _vault.mount
+                        path = _entry
+                    }
+                    # The client belongs to this one micro-VM and goes with it.
+                    releaseOnDelete = False
+                }
+            }
+            _externalSecret = lambda key: str, name: str, interval: str, spec: any -> any {
+                _object(key, {
+                    apiVersion = "external-secrets.io/v1"
+                    kind = "ExternalSecret"
+                    metadata = {name = name, namespace = _ns}
+                    spec = {
+                        refreshInterval = interval
+                        target = {name = name, creationPolicy = "Owner"} | spec.target
+                        dataFrom = spec.dataFrom
+                        if spec?.store:
+                            secretStoreRef = {kind = "ClusterSecretStore", name = spec.store}
+                    }
+                }, _derived)
+            }
+            _clientSecret = _externalSecret("client-secret", "oidc-client", "1h", {
+                store = _vault.secretStore
+                target.template = {
+                    engineVersion = "v2"
+                    data = {
+                        OAUTH2_PROXY_CLIENT_ID = "{{ .client_id }}"
+                        OAUTH2_PROXY_CLIENT_SECRET = "{{ .client_secret }}"
+                    }
+                }
+                dataFrom = [{extract.key = _entry}]
+            })
+            _cookieGenerator = _object("cookie-generator", {
+                apiVersion = "generators.external-secrets.io/v1alpha1"
+                kind = "Password"
+                metadata = {name = "session-cookie", namespace = _ns}
+                # oauth2-proxy takes 16, 24 or 32 bytes.
+                spec = {length = 32, digits = 8, symbols = 0, noUpper = False, allowRepeat = True}
+            }, _created)
+            # "0": generated once, a new key would log the owner out.
+            _cookieSecret = _externalSecret("cookie-secret", "session-cookie", "0", {
+                target.template = {
+                    engineVersion = "v2"
+                    data = {OAUTH2_PROXY_COOKIE_SECRET = "{{ .password }}"}
+                }
+                dataFrom = [{sourceRef.generatorRef = {
+                    apiVersion = "generators.external-secrets.io/v1alpha1"
+                    kind = "Password"
+                    name = "session-cookie"
+                }}]
+            })
+            _ownerFile = _object("owner", {
+                apiVersion = "v1"
+                kind = "ConfigMap"
+                metadata = {name = "owner", namespace = _ns}
+                data.users = "${_user}\n"
+            }, _created)
+            # A pod of its own, outside the micro-VM: whoever has a shell in there
+            # must not get at the client secret or the session key.
+            _proxy = _object("proxy", {
+                apiVersion = "apps/v1"
+                kind = "Deployment"
+                metadata = {name = "oauth2-proxy", namespace = _ns, labels = _labels("oauth2-proxy")}
+                spec = {
+                    replicas = 1
+                    selector.matchLabels = _labels("oauth2-proxy")
+                    template = {
+                        metadata.labels = _labels("oauth2-proxy")
+                        spec = {
+                            automountServiceAccountToken = False
+                            enableServiceLinks = False
+                            dnsConfig.options = [{name = "ndots", value = "1"}]
+                            securityContext = {
+                                runAsNonRoot = True
+                                runAsUser = 65532
+                                runAsGroup = 65532
+                                seccompProfile.type = "RuntimeDefault"
+                            }
+                            containers = [{
+                                name = "oauth2-proxy"
+                                image = _env.proxyImage
+                                args = [
+                                    "--provider=oidc"
+                                    "--oidc-issuer-url=https://${_oidc.domain}"
+                                    "--redirect-url=${_url}/oauth2/callback"
+                                    "--upstream=http://vscode.${_ns}.svc.cluster.local:8080"
+                                    "--http-address=0.0.0.0:4180"
+                                    "--reverse-proxy=true"
+                                    "--scope=openid profile email"
+                                    "--code-challenge-method=S256"
+                                    "--skip-provider-button=true"
+                                    # Only the owner, by login name. The e-mail
+                                    # claim is what the file is compared with.
+                                    "--oidc-email-claim=preferred_username"
+                                    "--authenticated-emails-file=/etc/oauth2-proxy/users"
+                                ] + (["--provider-ca-file=${_caFile}"] if _ca?.name else [])
+                                envFrom = [
+                                    {secretRef.name = "oidc-client"}
+                                    {secretRef.name = "session-cookie"}
+                                ]
+                                ports = [{name = "http", containerPort = 4180}]
+                                readinessProbe = {
+                                    httpGet = {path = "/ready", port = "http"}
+                                    periodSeconds = 3
+                                }
+                                securityContext = {
+                                    allowPrivilegeEscalation = False
+                                    readOnlyRootFilesystem = True
+                                    capabilities.drop = ["ALL"]
+                                }
+                                resources = {
+                                    requests = {cpu = "10m", memory = "32Mi"}
+                                    limits.memory = "128Mi"
+                                }
+                                volumeMounts = [{name = "owner", mountPath = "/etc/oauth2-proxy", readOnly = True}] + _caMounts
+                            }]
+                            volumes = [{name = "owner", configMap.name = "owner"}] + _caVolumes
+                        }
+                    }
+                }
+            }, _available)
+            _route = _object("route", {
+                apiVersion = "gateway.networking.k8s.io/v1"
+                kind = "HTTPRoute"
+                metadata = {name = "vscode", namespace = _ns}
+                spec = {
+                    parentRefs = [{
+                        name = _gateway?.name or "{}-gateway".format(_cluster)
+                        namespace = _gateway?.namespace or "default"
+                        sectionName = _gateway?.sectionName or "https"
+                    }]
+                    hostnames = [_host]
+                    rules = [{backendRefs = [{name = "oauth2-proxy", port = 4180}]}]
+                }
+            }, {
+                policy = "DeriveFromCelQuery"
+                celQuery = "has(object.status) && has(object.status.parents) && object.status.parents.exists(p, p.conditions.exists(c, c.type == 'Accepted' && c.status == 'True'))"
+            })
+
+            # --- order of creation --------------------------------------------
+            # The micro-VM starts once its policy is there: never a moment with
+            # open egress. The proxy pods wait for the policy the same way. Both
+            # stay once they exist, whatever the policy's condition does later.
+            _closed = _isReady("vm-policy") and _isReady("proxy-policy")
+            _startVm = _closed or "vm" in _ocds
+            # Before the client is Ready there is no Vault entry to read.
+            _login = (_closed and _isReady("oidc-client")) or "proxy" in _ocds
+
+            # --- status -------------------------------------------------------
+            _conditions = _ocds?["vm"]?.Resource?.status?.atProvider?.manifest?.status?.conditions or []
+            _failed = [
+                c?.message or "" for c in _conditions
+                if (c?.type == "ReplicaFailure" and c?.status == "True") or (c?.type == "Progressing" and c?.status == "False")
+            ]
+            _status = {
+                apiVersion = oxr.apiVersion
+                kind = oxr.kind
+                metadata = {name = _xr, namespace = _xrNs}
+                status = {
+                    ready = _isReady("vm") and _isReady("proxy") and _isReady("route")
+                    url = _url
+                    allowedHosts = _hosts
+                    message = _failed[0] if _failed else ""
+                }
+            }
+
+            items = [
+                _status
+                _namespace
+                _vmPolicy
+                _proxyPolicy
+                _client
+                _service("vm-service", "vscode", 8080)
+                _service("proxy-service", "oauth2-proxy", 4180)
+                _cookieGenerator
+                _cookieSecret
+                _ownerFile
+                _route
+            ] + ([_vm] if _startVm else []) + ([_clientSecret, _proxy] if _login else [])
+
+    - step: automatically-detect-ready-composed-resources
+      functionRef:
+        name: function-auto-ready
