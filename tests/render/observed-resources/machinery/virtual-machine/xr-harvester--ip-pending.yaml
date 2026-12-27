@@ -1,0 +1,21 @@
+# #614: the VM runs, harvester-vm holds Ready back until the IP is known.
+# Expected: XVirtualMachine Ready=False although vmReady is true.
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: HarvesterVM
+metadata:
+  name: vm-harvester
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: vm-harvester
+status:
+  conditions:
+    - type: Ready
+      status: "False"
+      reason: Creating
+      lastTransitionTime: "2024-01-01T00:00:00Z"
+  vm:
+    name: vm-harvester
+    ready: true
+  share:
+    ip: []
+  ansibleReady: false

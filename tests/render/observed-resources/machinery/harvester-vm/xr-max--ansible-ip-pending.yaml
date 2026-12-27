@@ -1,0 +1,80 @@
+# #614: ansible enabled, no IP, no AnsibleRun yet, on an XR that was Ready before
+# (ansible switched on later, xr-overlays/). Expected: Ready=False, because the
+# pending run is not composed yet; the latch does not apply.
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: VolumeClaim
+metadata:
+  name: harvester-vm-max
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: volume-claim
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: Available
+      lastTransitionTime: "2024-01-01T00:00:00Z"
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: CloudInit
+metadata:
+  name: harvester-vm-max
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: cloud-init
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: Available
+      lastTransitionTime: "2024-01-01T00:00:00Z"
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: harvester-vm-max-vm
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: harvester-vm-max-vm
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: Available
+      lastTransitionTime: "2024-01-01T00:00:00Z"
+  atProvider:
+    manifest:
+      apiVersion: kubevirt.io/v1
+      kind: VirtualMachine
+      metadata:
+        name: harvester-vm-max
+        namespace: vms
+      status:
+        ready: true
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: harvester-vm-max-vmi
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: harvester-vm-max-vmi
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: Available
+      lastTransitionTime: "2024-01-01T00:00:00Z"
+  atProvider:
+    manifest:
+      apiVersion: kubevirt.io/v1
+      kind: VirtualMachineInstance
+      metadata:
+        name: harvester-vm-max
+        namespace: vms
+      status:
+        phase: Running
+        interfaces:
+          - name: default
+            mac: "02:00:00:00:00:01"

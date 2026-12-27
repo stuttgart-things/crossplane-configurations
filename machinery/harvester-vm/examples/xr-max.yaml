@@ -64,6 +64,8 @@ spec:
     terminationGracePeriodSeconds: 120
     os: linux
     machineType: q35
+    # Ready only with an IP (default). false: image without a guest agent.
+    waitForIP: true
     cpu:
       cores: 8
       sockets: 1

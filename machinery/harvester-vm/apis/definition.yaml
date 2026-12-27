@@ -228,6 +228,15 @@ spec:
                     machineType:
                       type: string
                       default: "q35"
+                    waitForIP:
+                      type: boolean
+                      default: true
+                      description: |
+                        Report Ready only once the VM's IP is on
+                        `status.share.ip`. A later loss of the IP (guest
+                        reboot) does not take Ready away. Set to false for an
+                        image without the QEMU guest agent: such a VM never
+                        reports an IP and would never become Ready.
                     cpu:
                       type: object
                       properties:

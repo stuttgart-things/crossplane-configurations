@@ -163,6 +163,17 @@ token Object and the substitution show up in a golden at all.
 stands in for. The `machinery/proxmoxvm` / `vspherevm` gap below can be closed
 the same way.
 
+### Variants of the XR itself: `tests/render/xr-overlays/`
+
+`tests/render/xr-overlays/<config>/<xr>--<scenario>.yaml` is deep-merged onto
+`examples/<xr>.yaml` before rendering (maps merge, lists are replaced). It
+combines with an observed-resources file of the same name, or stands alone.
+
+Use it for the XR's own observed status: `machinery/harvester-vm` reads its
+`Ready` condition from the last reconcile (#614). Such an XR cannot be an
+example, because `verify` rejects a `status.conditions` in an input XR. It also
+fits a small spec variant that needs no example of its own.
+
 ### What extra-resources fixtures cannot reach: observed COMPOSED resources
 
 `--extra-resources` answers a Composition's `ExtraResources` requirements, which
