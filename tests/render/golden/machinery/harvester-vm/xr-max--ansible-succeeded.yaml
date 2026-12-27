@@ -121,12 +121,8 @@ spec:
   - sthings.baseos.setup
   ansibleVarsInventory:
   - all+["10.31.104.50"]
-  crossplaneNamespace: default
-  crossplaneObjectName: harvester-vm-max-ansible
-  crossplaneProviderConfig: in-cluster
   pipelineRunName: harvester-vm-max-ansible
   runID: "2"
-  wrapInCrossplane: true
 ---
 apiVersion: protection.crossplane.io/v1beta1
 kind: Usage

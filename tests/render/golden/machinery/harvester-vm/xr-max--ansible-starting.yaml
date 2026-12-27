@@ -21,7 +21,7 @@ spec:
       name: harvester-vm-max-e243f0dc5251
     - apiVersion: resources.stuttgart-things.com/v1alpha1
       kind: AnsibleRun
-      name: harvester-vm-max-ansible-run
+      name: harvester-vm-max-3f52fa38d866
     - apiVersion: resources.stuttgart-things.com/v1alpha1
       kind: CloudInit
       name: harvester-vm-max
@@ -103,12 +103,13 @@ kind: AnsibleRun
 metadata:
   annotations:
     crossplane.io/composition-resource-name: harvester-vm-max-ansible-run
+  generateName: harvester-vm-max-
   labels:
     app.kubernetes.io/instance: harvester-vm-max
     app.kubernetes.io/managed-by: crossplane
     app.kubernetes.io/name: harvester-vm
     crossplane.io/composite: harvester-vm-max
-  name: harvester-vm-max-ansible-run
+  name: harvester-vm-max-3f52fa38d866
   namespace: default
   ownerReferences:
   - apiVersion: resources.stuttgart-things.com/v1alpha1

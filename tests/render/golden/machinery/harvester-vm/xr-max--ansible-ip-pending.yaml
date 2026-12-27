@@ -9,10 +9,10 @@ spec:
     resourceRefs:
     - apiVersion: kubernetes.m.crossplane.io/v1alpha1
       kind: Object
-      name: harvester-vm-max-50ad7a577178
+      name: harvester-vm-max-vm
     - apiVersion: kubernetes.m.crossplane.io/v1alpha1
       kind: Object
-      name: harvester-vm-max-vm
+      name: harvester-vm-max-vmi
     - apiVersion: protection.crossplane.io/v1beta1
       kind: Usage
       name: harvester-vm-max-0705042a6f74
@@ -29,6 +29,11 @@ status:
   ansibleReady: false
   conditions:
   - lastTransitionTime: "2024-01-01T00:00:00Z"
+    message: 'Unready resources: harvester-vm-max-vmi'
+    reason: Creating
+    status: "False"
+    type: Ready
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
     reason: WatchCircuitClosed
     status: "True"
     type: Responsive
@@ -36,11 +41,6 @@ status:
     reason: ReconcileSuccess
     status: "True"
     type: Synced
-  - lastTransitionTime: "2024-01-01T00:00:00Z"
-    message: 'Unready resources: harvester-vm-max-vmi'
-    reason: Creating
-    status: "False"
-    type: Ready
   share:
     ip: []
   vm:
@@ -267,14 +267,13 @@ kind: Object
 metadata:
   annotations:
     crossplane.io/composition-resource-name: harvester-vm-max-vmi
-  generateName: harvester-vm-max-
   labels:
     app.kubernetes.io/component: virtualmachineinstance
     app.kubernetes.io/instance: harvester-vm-max
     app.kubernetes.io/managed-by: crossplane
     app.kubernetes.io/name: harvester-vm
     crossplane.io/composite: harvester-vm-max
-  name: harvester-vm-max-50ad7a577178
+  name: harvester-vm-max-vmi
   namespace: default
   ownerReferences:
   - apiVersion: resources.stuttgart-things.com/v1alpha1
