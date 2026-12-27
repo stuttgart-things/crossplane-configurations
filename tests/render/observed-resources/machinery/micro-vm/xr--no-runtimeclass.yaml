@@ -1,5 +1,4 @@
 # The cluster has no such RuntimeClass: the Deployment says so, and so does status.message.
----
 apiVersion: kubernetes.m.crossplane.io/v1alpha1
 kind: Object
 metadata:

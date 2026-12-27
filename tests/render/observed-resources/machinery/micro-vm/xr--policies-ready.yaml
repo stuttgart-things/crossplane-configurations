@@ -1,5 +1,4 @@
 # The policies are there, the ZITADEL client is not: the micro-VM starts, the proxy waits.
----
 apiVersion: kubernetes.m.crossplane.io/v1alpha1
 kind: Object
 metadata:
