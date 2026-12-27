@@ -285,6 +285,44 @@ spec:
                         required:
                           - name
                           - networkName
+                    extraDisks:
+                      type: array
+                      maxItems: 16
+                      x-kubernetes-list-type: map
+                      x-kubernetes-list-map-keys:
+                        - name
+                      description: |
+                        Further disks, each an EXISTING PVC in the VM's namespace, e.g. an
+                        old disk restored from a backup. The PVC is only attached: it is
+                        not created, resized, labelled or deleted with this XR. It must
+                        not be in use by another VM. On a running VM a change takes
+                        effect with the next restart.
+                      items:
+                        type: object
+                        properties:
+                          name:
+                            type: string
+                            maxLength: 63
+                            pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+                            description: Disk name inside the VM (unique per VM).
+                            x-kubernetes-validations:
+                              - rule: "!(self in ['rootdisk', 'cloudinitdisk'])"
+                                message: "rootdisk and cloudinitdisk are taken by the VM's own disks"
+                          pvcName:
+                            type: string
+                            minLength: 1
+                            description: Name of the existing PersistentVolumeClaim.
+                          bus:
+                            type: string
+                            description: Disk bus the guest sees.
+                            default: scsi
+                            enum:
+                              - scsi
+                              - virtio
+                              - sata
+                        required:
+                          - name
+                          - pvcName
                     hostDevices:
                       type: array
                       description: |
@@ -310,6 +348,21 @@ spec:
                   required:
                     - cpu
                     - resources
+
+                #################################
+                # Backup (Kasten)
+                #################################
+                backup:
+                  type: object
+                  description: |
+                    Whether the backup policy picks up this VM. Sets the label
+                    `stuttgart-things.com/backup` to "true" or "false" on the
+                    VirtualMachine and its root disk PVC. The label alone backs
+                    up nothing: a Kasten policy has to select it.
+                  properties:
+                    enabled:
+                      type: boolean
+                      default: true
 
                 #################################
                 # Ansible base-OS provisioning (optional, opt-in)

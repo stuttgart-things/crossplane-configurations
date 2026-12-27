@@ -181,6 +181,7 @@ spec:
           description: dev9 VM provisioned by Crossplane
         labels:
           os: linux
+          stuttgart-things.com/backup: "true"
         name: dev9
         namespace: vms
       spec:
@@ -303,6 +304,8 @@ spec:
   - ReadWriteOnce
   annotations:
     harvesterhci.io/imageId: default/image-ubuntu
+  labels:
+    stuttgart-things.com/backup: "true"
   namespace: vms
   providerConfigRef: default
   pvcName: dev9-disk-0

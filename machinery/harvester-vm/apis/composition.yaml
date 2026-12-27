@@ -59,6 +59,11 @@ spec:
             base:
               apiVersion: resources.stuttgart-things.com/v1alpha1
               kind: VolumeClaim
+              spec:
+                # Backup label (#615), on unless spec.backup.enabled is false.
+                # In the base, so it is there without the XRD default too.
+                labels:
+                  stuttgart-things.com/backup: "true"
             patches:
               # Metadata
               - type: FromCompositeFieldPath
@@ -120,6 +125,17 @@ spec:
               - type: FromCompositeFieldPath
                 fromFieldPath: spec.volume.labels
                 toFieldPath: spec.labels
+                policy:
+                  fromFieldPath: Optional
+                  # Merge, or the map replaces the backup label of the base.
+                  toFieldPath: MergeObjects
+              - type: FromCompositeFieldPath
+                fromFieldPath: spec.backup.enabled
+                toFieldPath: spec.labels[stuttgart-things.com/backup]
+                transforms:
+                  - type: convert
+                    convert:
+                      toType: string
                 policy:
                   fromFieldPath: Optional
 
@@ -460,6 +476,10 @@ spec:
                     namespace: {{ $ns }}
                     labels:
                       os: {{ $xr.spec.vm.os | default "ubuntu" }}
+                      # The Kasten policy selects VMs by this label (#615). Only
+                      # here, never on spec.template: a template change latches
+                      # RestartRequired on every running VM.
+                      stuttgart-things.com/backup: {{ dig "backup" "enabled" true $xr.spec | quote }}
                     annotations:
                       description: {{ $xr.spec.vm.description | default "VM managed by Crossplane" }}
                   spec:
@@ -523,6 +543,11 @@ spec:
                               - name: cloudinitdisk
                                 disk:
                                   bus: virtio
+                              {{- range $xr.spec.vm.extraDisks }}
+                              - name: {{ .name }}
+                                disk:
+                                  bus: {{ .bus | default "scsi" }}
+                              {{- end }}
                             interfaces:
                             {{- if $xr.spec.vm.networks }}
                             {{- range $xr.spec.vm.networks }}
@@ -578,6 +603,13 @@ spec:
                                 name: {{ $vmName }}-cloud-init
                               networkDataSecretRef:
                                 name: {{ $vmName }}-cloud-init
+                          {{- /* Existing PVCs (#615). Only referenced, never
+                                 composed: deleting the XR leaves them alone. */}}
+                          {{- range $xr.spec.vm.extraDisks }}
+                          - name: {{ .name }}
+                            persistentVolumeClaim:
+                              claimName: {{ .pvcName }}
+                          {{- end }}
             ---
             # Observe-only Object: read the VirtualMachineInstance the VM above
             # spawns, so the in-guest agent's reported IP lands on this Object's

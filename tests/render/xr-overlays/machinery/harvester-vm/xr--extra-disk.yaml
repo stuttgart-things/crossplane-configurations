@@ -1,0 +1,7 @@
+# #615: an existing PVC as a second disk, bus left to the default (scsi).
+# Expected against xr.yaml: one more entry in disks and volumes, nothing else.
+spec:
+  vm:
+    extraDisks:
+      - name: olddata
+        pvcName: dev8-disk-0

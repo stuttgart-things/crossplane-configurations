@@ -1,0 +1,6 @@
+# #615: handed to HarvesterVM.spec.vm.extraDisks unchanged.
+spec:
+  extraDisks:
+    - name: olddata
+      pvcName: old-vm-disk
+      bus: scsi

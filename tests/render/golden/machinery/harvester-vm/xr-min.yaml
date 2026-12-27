@@ -168,6 +168,7 @@ spec:
           description: VM managed by Crossplane
         labels:
           os: ubuntu
+          stuttgart-things.com/backup: "true"
         name: harvester-vm-min
         namespace: vms
       spec:
@@ -289,6 +290,8 @@ metadata:
 spec:
   annotations:
     harvesterhci.io/imageId: default/image-ubuntu
+  labels:
+    stuttgart-things.com/backup: "true"
   namespace: vms
   providerConfigRef: default
   pvcName: harvester-vm-min-disk

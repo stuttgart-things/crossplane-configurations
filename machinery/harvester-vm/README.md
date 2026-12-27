@@ -54,6 +54,8 @@ Per-VM settings (vm name, cpu, memory, disk, cloud-init users/packages, …) com
 | `vm.waitForIP` | XR | `true` | Report Ready only once the VM has an IP. `false` for images without the QEMU guest agent, see [When is the VM Ready?](#when-is-the-vm-ready) |
 | `vm.networks` | XR | from EnvironmentConfig `networkName` | Multus networks; one `default` interface to `networkName` when omitted |
 | `vm.networks[].macAddress` | XR | the VM's current MAC | Fixed MAC, e.g. for a static DHCP lease. Required when the XR takes over an existing VM, see [MAC address](#mac-address) |
+| `vm.extraDisks` | XR | - | Existing PVCs as further disks (`[{name, pvcName, bus}]`, bus `scsi`). See [Additional disks](#additional-disks) |
+| `backup.enabled` | XR | `true` | Label `stuttgart-things.com/backup` on the VM and its root disk PVC. See [Backup label](#backup-label) |
 | `vm.hostDevices` | XR | - | PCI passthrough (`[{name, deviceName}]`), e.g. a GPU. See [PCI passthrough](#pci-passthrough-gpu) |
 | `vm.*` | XR | various | os, runStrategy, machineType, … (see XRD) |
 | `providerConfigRef` | XR or EnvironmentConfig | - | provider-kubernetes ClusterProviderConfig name |
@@ -113,6 +115,33 @@ MAC, and another DHCP address, on its next start.
 `spec.vm.networks[].macAddress`. Before the first apply nothing is observed, so
 the MAC cannot be kept on its own. Set `hostDevices[].name` to the name the VM
 carries on Harvester as well.
+
+## Backup label
+
+The VirtualMachine and its root disk PVC carry
+`stuttgart-things.com/backup: "true"`, or `"false"` with
+`spec.backup.enabled: false`. A Kasten policy selects the VMs by it; without
+such a policy the label does nothing. It sits on the VM's metadata, not on
+`spec.template`, so it needs no restart on a running VM.
+
+## Additional disks
+
+```yaml
+spec:
+  vm:
+    extraDisks:
+      - name: olddata
+        pvcName: old-vm-disk   # must exist in the VM's namespace
+        bus: scsi              # default
+```
+
+The disks come after `rootdisk` and `cloudinitdisk`, and the VM still boots from
+`rootdisk`. The PVC is only attached: deleting the XR keeps it, and it does not
+get the backup label. It must not be in use by another VM. A disk added to a
+running VM appears after its next restart.
+
+Do not attach a disk by hand next to this: `disks` and `volumes` are rendered as
+whole lists, and the next reconcile removes what is not in the XR.
 
 ## PCI passthrough (GPU)
 
