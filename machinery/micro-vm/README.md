@@ -92,10 +92,9 @@ Management cluster:
   `micro-vm.resources.stuttgart-things.com/environment`
 
 `image` must start code-server and run as user 1000. The plain code-server image
-has no build tools and no scanner. An image with rootless BuildKit needs
-`newuidmap` and `newgidmap` with the setuid bit (`chmod 4755`), not with file
-capabilities: Kata's virtiofs drops those, and the build stops with `newuidmap:
-Could not set caps`.
+has no build tools and no scanner. `images/micro-vm-workspace` in
+stuttgart-things/stuttgart-things adds rootless BuildKit and Trivy, and explains
+what `newuidmap` needs under Kata.
 
 ## Lifetime
 
@@ -107,13 +106,11 @@ There is no expiry here. An order gets one from machinery-order-service (ADR 000
 - [x] only the named hosts are reachable; the Kubernetes API, the node and plain IPs
       are not. A host added to the policy works without a new pod
 - [x] only the oauth2-proxy's labels get through to VS Code
-- [ ] an image build without `privileged` in this pod. It works under Kata and Pod
-      Security `baseline` with the BuildKit image (`tests/kata` in
-      stuttgart-things), the image for this pod is still missing
+- [x] an image build without `privileged` in this pod, with `micro-vm-workspace`
 - [ ] oauth2-proxy accepts `preferred_username` in its list of users
 - [ ] the ZITADEL client is ready fast enough
 - [x] the hosts Docker Hub uses: `production.cloudfront.docker.com` for the layers
-- [ ] a Trivy scan with `mirror.gcr.io` added
+- [x] Trivy fails, and runs through once `mirror.gcr.io` is added
 
 ## Examples
 
