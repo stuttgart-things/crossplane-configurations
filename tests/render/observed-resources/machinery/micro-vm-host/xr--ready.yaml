@@ -1,0 +1,343 @@
+# Everything is there: the ClusterProviderConfig is composed, status.ready is true.
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: demo1-access-policy
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: access-policy
+spec:
+  forProvider:
+    manifest:
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: ValidatingAdmissionPolicy
+      metadata:
+        name: crossplane-micro-vm
+status:
+  atProvider:
+    manifest:
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: ValidatingAdmissionPolicy
+      metadata:
+        name: crossplane-micro-vm
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: demo1-access-policy-binding
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: access-policy-binding
+spec:
+  forProvider:
+    manifest:
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: ValidatingAdmissionPolicyBinding
+      metadata:
+        name: crossplane-micro-vm
+status:
+  atProvider:
+    manifest:
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: ValidatingAdmissionPolicyBinding
+      metadata:
+        name: crossplane-micro-vm
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: demo1-access-token
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: access-token
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: crossplane-micro-vm-token
+        namespace: crossplane-machinery
+status:
+  atProvider:
+    manifest:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: crossplane-micro-vm-token
+        namespace: crossplane-machinery
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: demo1-node-0
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: node-0
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Node
+      metadata:
+        name: demo1.example.com
+        labels:
+          stuttgart-things.com/kata: 'true'
+          katacontainers.io/kata-runtime: 'true'
+status:
+  atProvider:
+    manifest:
+      apiVersion: v1
+      kind: Node
+      metadata:
+        name: demo1.example.com
+        labels:
+          stuttgart-things.com/kata: 'true'
+          katacontainers.io/kata-runtime: 'true'
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: demo1-check-cilium
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: check-cilium
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: cilium-config
+        namespace: kube-system
+status:
+  atProvider:
+    manifest:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: cilium-config
+        namespace: kube-system
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: demo1-check-gateway
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: check-gateway
+spec:
+  forProvider:
+    manifest:
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: Gateway
+      metadata:
+        name: demo1-gateway
+        namespace: default
+status:
+  atProvider:
+    manifest:
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: Gateway
+      metadata:
+        name: demo1-gateway
+        namespace: default
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: demo1-check-secret-store
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: check-secret-store
+spec:
+  forProvider:
+    manifest:
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: vault-cicd
+status:
+  atProvider:
+    manifest:
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: vault-cicd
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: demo1-check-ca
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: check-ca
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: cluster-trust-bundle
+        namespace: default
+status:
+  atProvider:
+    manifest:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: cluster-trust-bundle
+        namespace: default
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: demo1-access-role-binding
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: access-role-binding
+spec:
+  forProvider:
+    manifest:
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: crossplane-micro-vm
+status:
+  atProvider:
+    manifest:
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: crossplane-micro-vm
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: demo1-access-token-read
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: access-token-read
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: crossplane-micro-vm
+        namespace: crossplane-machinery
+status:
+  atProvider:
+    manifest:
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: crossplane-micro-vm
+        namespace: crossplane-machinery
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: demo1-provider-config
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: provider-config
+spec:
+  forProvider:
+    manifest:
+      apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: ClusterProviderConfig
+      metadata:
+        name: demo1-micro-vm
+status:
+  atProvider:
+    manifest:
+      apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: ClusterProviderConfig
+      metadata:
+        name: demo1-micro-vm
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: demo1-kubeconfig
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: kubeconfig

@@ -1,0 +1,18 @@
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: MicroVMHost
+metadata:
+  name: demo1
+  namespace: default
+spec:
+  clusterName: demo1
+  nodes:
+    - demo1.example.com
+    - demo1-2.example.com
+  environmentConfig: default
+  adminProviderConfigName: demo1-admin
+  apiServer: https://demo1-api.example.com:6443
+  kata:
+    install: true
+    distribution: k3s
+    fluxTag: v1.292.0

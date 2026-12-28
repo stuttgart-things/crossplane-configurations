@@ -64,6 +64,7 @@ spec:
             # One label below the cluster's domain, so its wildcard certificate fits.
             _host = "microvm-${_xr}.${_cluster}.${_env.clusterDomain}"
             _url = "https://${_host}"
+            _providerConfig = (_env?.providerConfigName or "{cluster}-kubernetes").replace("{cluster}", _cluster)
             _gateway = _env?.gateway or {}
             _oidc = _env.oidc
             _vault = _env.vault
@@ -87,7 +88,7 @@ spec:
                     }
                     spec = {
                         managementPolicies = ["*"]
-                        providerConfigRef = {kind = "ClusterProviderConfig", name = "{}-kubernetes".format(_cluster)}
+                        providerConfigRef = {kind = "ClusterProviderConfig", name = _providerConfig}
                         readiness = readiness
                         forProvider.manifest = manifest
                     }

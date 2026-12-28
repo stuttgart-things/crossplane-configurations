@@ -1,0 +1,10 @@
+# The connection Secret of access-token-read. No real token.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: demo1-access
+  namespace: default
+data:
+  token: ZXhhbXBsZS10b2tlbg== # pragma: allowlist secret
+  ca: ZXhhbXBsZS1jYQ==
+  apiserverIp: MTkyLjAuMi4xMA==

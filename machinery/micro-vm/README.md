@@ -28,7 +28,7 @@ spec:
 | `size` | `S` (2 CPU, 4Gi, 20Gi disk) or `M` (4 CPU, 8Gi, 40Gi disk). Immutable |
 | `allowedHosts` | more hosts to reach on port 443, exact names. The one field meant to change |
 | `owner` | `user:default/<name>`, the only one who may log in. Immutable |
-| `clusterName` | where it runs, through `ClusterProviderConfig` `<clusterName>-kubernetes`. Immutable |
+| `clusterName` | where it runs, through the `ClusterProviderConfig` `<clusterName>-kubernetes`, or the EnvironmentConfig's `providerConfigName`. Immutable |
 | `runtimeClassName` | Kata RuntimeClass, default `kata` |
 | `environmentConfig` | the lab's values, see [`examples/environmentconfig.yaml`](examples/environmentconfig.yaml) |
 
@@ -69,6 +69,9 @@ plus `spec.allowedHosts`, on port 443. No other name resolves.
 
 ## Cluster preconditions
 
+[micro-vm-host](../micro-vm-host/) installs Kata, creates the narrow access and
+reports which of the rest is missing.
+
 Target cluster:
 
 - Kata Containers and its RuntimeClass. `infra/kata` in stuttgart-things/flux
@@ -83,7 +86,8 @@ Target cluster:
 
 Management cluster:
 
-- `ClusterProviderConfig` `<clusterName>-kubernetes` of provider-kubernetes
+- `ClusterProviderConfig` `<clusterName>-kubernetes` of provider-kubernetes, or the
+  one named by the EnvironmentConfig's `providerConfigName`
 - everything
   [zitadel-oidc-client](../../zitadel/zitadel-oidc-client/README.md#cluster-preconditions)
   needs. The machine key must be allowed to manage apps in `oidc.project`, and

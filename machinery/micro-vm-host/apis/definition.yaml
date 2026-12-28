@@ -1,0 +1,118 @@
+---
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: microvmhosts.resources.stuttgart-things.com
+spec:
+  group: resources.stuttgart-things.com
+  scope: Namespaced
+  defaultCompositeDeletePolicy: Foreground
+  names:
+    kind: MicroVMHost
+    plural: microvmhosts
+    singular: microvmhost
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      additionalPrinterColumns:
+        - name: Cluster
+          type: string
+          jsonPath: .spec.clusterName
+        - name: Missing
+          type: string
+          jsonPath: .status.message
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required:
+                - clusterName
+                - nodes
+              properties:
+                clusterName:
+                  type: string
+                  minLength: 1
+                  maxLength: 63
+                  description: The cluster to prepare, as MicroVM orders name it.
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: clusterName is immutable
+                adminProviderConfigName:
+                  type: string
+                  minLength: 1
+                  description: >-
+                    provider-kubernetes ClusterProviderConfig with admin rights on
+                    the cluster, used by this XR only. Default
+                    {clusterName}-kubernetes, the one remote-cluster creates.
+                nodes:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  x-kubernetes-list-type: set
+                  description: >-
+                    Nodes that get Kata, by Kubernetes node name. Each needs
+                    /dev/kvm. Installing restarts their RKE2 or k3s service.
+                  items:
+                    type: string
+                    maxLength: 253
+                    pattern: "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"
+                apiServer:
+                  type: string
+                  pattern: "^https://[^/]+$"
+                  description: >-
+                    API server URL in the kubeconfig for micro-vm. Default: the
+                    first address behind the Service `kubernetes`, on port 6443.
+                    Set it on a cluster with more than one control-plane node.
+                kata:
+                  type: object
+                  properties:
+                    install:
+                      type: boolean
+                      default: true
+                      description: >-
+                        Install Kata through Flux. false on a cluster that already
+                        gets it another way; it is still checked.
+                    distribution:
+                      type: string
+                      enum:
+                        - rke2
+                        - k3s
+                      default: rke2
+                      description: Decides which service the installer restarts.
+                    fluxTag:
+                      type: string
+                      pattern: "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+                      description: >-
+                        Tag of stuttgart-things/flux to take infra/kata from.
+                environmentConfig:
+                  type: string
+                  default: default
+                  description: >-
+                    Selects micro-vm's EnvironmentConfig, by label
+                    micro-vm.resources.stuttgart-things.com/environment.
+            status:
+              type: object
+              properties:
+                ready:
+                  type: boolean
+                  description: Every check passes and the access is in place.
+                providerConfigName:
+                  type: string
+                  description: ClusterProviderConfig that MicroVM orders use.
+                message:
+                  type: string
+                  description: What the cluster lacks, empty when it is ready.
+                checks:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      ok:
+                        type: boolean
+                      message:
+                        type: string

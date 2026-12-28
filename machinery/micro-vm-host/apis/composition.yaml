@@ -1,0 +1,435 @@
+---
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: micro-vm-host
+  labels:
+    crossplane.io/xrd: microvmhosts.resources.stuttgart-things.com
+spec:
+  compositeTypeRef:
+    apiVersion: resources.stuttgart-things.com/v1alpha1
+    kind: MicroVMHost
+  mode: Pipeline
+  pipeline:
+    # micro-vm's own EnvironmentConfig: what is checked here is what an order
+    # uses, from one place.
+    - step: load-environment
+      functionRef:
+        name: function-environment-configs
+      input:
+        apiVersion: environmentconfigs.fn.crossplane.io/v1beta1
+        kind: Input
+        spec:
+          environmentConfigs:
+            - type: Selector
+              selector:
+                matchLabels:
+                  - key: micro-vm.resources.stuttgart-things.com/environment
+                    type: FromCompositeFieldPath
+                    valueFromFieldPath: spec.environmentConfig
+
+    - step: render
+      functionRef:
+        name: function-kcl
+      input:
+        apiVersion: krm.kcl.dev/v1alpha1
+        kind: KCLInput
+        metadata:
+          name: micro-vm-host
+        spec:
+          source: | # pragma: allowlist secret
+            oxr = option("params").oxr
+            _ocds = option("params")?.ocds or {}
+            _ctx = option("params")?.ctx or {}
+            _env = _ctx?["apiextensions.crossplane.io/environment"] or {}
+
+            _xr = oxr.metadata.name
+            _xrNs = oxr.metadata?.namespace or "crossplane-system"
+            _spec = oxr.spec
+            assert len(_xr) <= 40, "metadata.name must have at most 40 characters, got ${_xr}"
+
+            # XRD defaults are repeated here: `crossplane render` applies none.
+            _cluster = _spec.clusterName
+            _admin = _spec?.adminProviderConfigName or "{}-kubernetes".format(_cluster)
+            _narrow = (_env?.providerConfigName or "{cluster}-kubernetes").replace("{cluster}", _cluster)
+            # Otherwise the orders would run with admin rights, or this XR would
+            # take over the config it works with.
+            assert _narrow != _admin, "micro-vm orders and this XR would share the ClusterProviderConfig ${_admin}: set providerConfigName in micro-vm's EnvironmentConfig, e.g. '{cluster}-micro-vm'"
+
+            _kata = _spec?.kata or {}
+            _install = _kata?.install if _kata?.install in [True, False] else True
+            _distribution = _kata?.distribution or "rke2"
+            _fluxTag = _kata?.fluxTag or "v1.292.0"
+
+            _gateway = _env?.gateway or {}
+            _gatewayName = _gateway?.name or "{}-gateway".format(_cluster)
+            _gatewayNs = _gateway?.namespace or "default"
+            _store = _env?.vault?.secretStore or ""
+            _caMap = _env?.caConfigMap?.name or ""
+
+            _sa = "crossplane-micro-vm"
+            _saNs = "crossplane-machinery"
+
+            _objectOn = lambda config: str, key: str, policies: [str], manifest: any, readiness: any -> any {
+                {
+                    apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                    kind = "Object"
+                    metadata = {
+                        name = "{}-{}".format(_xr, key)
+                        namespace = _xrNs
+                        annotations = {"krm.kcl.dev/composition-resource-name" = key}
+                    }
+                    spec = {
+                        managementPolicies = policies
+                        providerConfigRef = {kind = "ClusterProviderConfig", name = config}
+                        readiness = readiness
+                        forProvider.manifest = manifest
+                    }
+                }
+            }
+            _object = lambda key: str, policies: [str], manifest: any, readiness: any -> any {
+                _objectOn(_admin, key, policies, manifest, readiness)
+            }
+            _created = {policy = "SuccessfulCreate"}
+            _derived = {policy = "DeriveFromObject"}
+            _cel = lambda query: str -> any {
+                {policy = "DeriveFromCelQuery", celQuery = query}
+            }
+            _all = ["*"]
+            # Stays when the XR goes: removing Kata stops every micro-VM and
+            # restarts the RKE2 or k3s service of the nodes.
+            _keep = ["Observe", "Create", "Update"]
+
+            _isReady = lambda key: str -> bool {
+                len([
+                    c for c in (_ocds?[key]?.Resource?.status?.conditions or [])
+                    if c?.type == "Ready" and c?.status == "True"
+                ]) > 0
+            }
+            _seen = lambda key: str -> any {
+                _ocds?[key]?.Resource?.status?.atProvider?.manifest or {}
+            }
+
+            # --- checks -------------------------------------------------------
+            # Read only. An Object that is not Ready keeps the XR from Ready.
+            _cilium = _object("check-cilium", ["Observe"], {
+                apiVersion = "v1"
+                kind = "ConfigMap"
+                metadata = {name = "cilium-config", namespace = "kube-system"}
+            }, _cel("'bpf-lb-sock-hostns-only' in object.data && object.data['bpf-lb-sock-hostns-only'] == 'true'"))
+            _gatewayCheck = _object("check-gateway", ["Observe"], {
+                apiVersion = "gateway.networking.k8s.io/v1"
+                kind = "Gateway"
+                metadata = {name = _gatewayName, namespace = _gatewayNs}
+            }, _cel("has(object.status) && has(object.status.conditions) && object.status.conditions.exists(c, c.type == 'Programmed' && c.status == 'True')"))
+            _storeCheck = _object("check-secret-store", ["Observe"], {
+                apiVersion = "external-secrets.io/v1"
+                kind = "ClusterSecretStore"
+                metadata.name = _store
+            }, _cel("has(object.status) && has(object.status.conditions) && object.status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')"))
+            # trust-manager writes it into every namespace, so `default` tells.
+            _caCheck = _object("check-ca", ["Observe"], {
+                apiVersion = "v1"
+                kind = "ConfigMap"
+                metadata = {name = _caMap, namespace = "default"}
+            }, _created)
+
+            # --- Kata ---------------------------------------------------------
+            # The label is Kata's node selector. Ready once the install job has
+            # marked the node; the RuntimeClass exists before that and proves
+            # nothing.
+            _nodeKey = lambda i: int -> str {
+                "node-{}".format(i)
+            }
+            _nodes = [
+                _object(_nodeKey(i), ["Observe", "Update"] if _install else ["Observe"], {
+                    apiVersion = "v1"
+                    kind = "Node"
+                    metadata = {
+                        name = n
+                        if _install:
+                            labels = {"stuttgart-things.com/kata" = "true"}
+                    }
+                }, _cel("has(object.metadata.labels) && 'katacontainers.io/kata-runtime' in object.metadata.labels && object.metadata.labels['katacontainers.io/kata-runtime'] == 'true'"))
+                for i, n in _spec.nodes
+            ]
+            # Without a labelled node the install fails, so the label comes first.
+            _labelled = all_true([
+                (_seen(_nodeKey(i))?.metadata?.labels or {})?["stuttgart-things.com/kata"] == "true"
+                for i, _ in _spec.nodes
+            ])
+            _startKata = _install and (_labelled or "kata" in _ocds)
+            _kataSource = _object("kata-source", _keep, {
+                apiVersion = "source.toolkit.fluxcd.io/v1"
+                kind = "GitRepository"
+                metadata = {name = "micro-vm-host", namespace = "flux-system"}
+                spec = {
+                    interval = "1h"
+                    url = "https://github.com/stuttgart-things/flux.git"
+                    ref.tag = _fluxTag
+                    ignore = "/*\n!/infra/kata/\n"
+                }
+            }, _derived)
+            _kataInstall = _object("kata", _keep, {
+                apiVersion = "kustomize.toolkit.fluxcd.io/v1"
+                kind = "Kustomization"
+                metadata = {name = "kata", namespace = "flux-system"}
+                spec = {
+                    interval = "1h"
+                    retryInterval = "1m"
+                    timeout = "20m"
+                    prune = True
+                    wait = True
+                    sourceRef = {kind = "GitRepository", name = "micro-vm-host"}
+                    path = "./infra/kata"
+                    postBuild.substitute = {KATA_K8S_DISTRIBUTION = _distribution}
+                }
+            }, _derived)
+
+            # --- access for micro-vm ------------------------------------------
+            _accessNs = _object("access-namespace", _all, {
+                apiVersion = "v1"
+                kind = "Namespace"
+                metadata.name = _saNs
+            }, _created)
+            _account = _object("access-account", _all, {
+                apiVersion = "v1"
+                kind = "ServiceAccount"
+                metadata = {name = _sa, namespace = _saNs}
+            }, _created)
+            _write = lambda group: str, resources: [str] -> any {
+                {
+                    apiGroups = [group]
+                    resources = resources
+                    verbs = ["get", "list", "watch", "create", "update", "patch", "delete"]
+                }
+            }
+            # The kinds micro-vm composes, and no Secrets.
+            _role = _object("access-role", _all, {
+                apiVersion = "rbac.authorization.k8s.io/v1"
+                kind = "ClusterRole"
+                metadata.name = _sa
+                rules = [
+                    _write("", ["namespaces", "services", "configmaps"])
+                    _write("apps", ["deployments"])
+                    _write("cilium.io", ["ciliumnetworkpolicies"])
+                    _write("gateway.networking.k8s.io", ["httproutes"])
+                    _write("external-secrets.io", ["externalsecrets"])
+                    _write("generators.external-secrets.io", ["passwords"])
+                ]
+            }, _created)
+            # Each order brings its own namespace, so the role is cluster-wide.
+            # This is what limits it to microvm-*.
+            _policy = _object("access-policy", _all, {
+                apiVersion = "admissionregistration.k8s.io/v1"
+                kind = "ValidatingAdmissionPolicy"
+                metadata.name = _sa
+                spec = {
+                    failurePolicy = "Fail"
+                    matchConstraints.resourceRules = [{
+                        apiGroups = ["*"]
+                        apiVersions = ["*"]
+                        operations = ["CREATE", "UPDATE", "DELETE"]
+                        resources = ["*"]
+                    }]
+                    matchConditions = [{
+                        name = "only-this-identity"
+                        expression = "request.userInfo.username == \"system:serviceaccount:{}:{}\"".format(_saNs, _sa)
+                    }]
+                    validations = [
+                        # A Namespace carries its own name in request.namespace.
+                        {
+                            expression = "request.namespace.startsWith(\"microvm-\")"
+                            message = "crossplane-micro-vm may write in namespaces microvm-* only"
+                        }
+                        {
+                            expression = "request.kind.kind != \"Namespace\" || request.operation == \"DELETE\" || (has(object.metadata.labels) && \"pod-security.kubernetes.io/enforce\" in object.metadata.labels && object.metadata.labels[\"pod-security.kubernetes.io/enforce\"] in [\"baseline\", \"restricted\"])"
+                            message = "a microvm-* namespace needs pod-security.kubernetes.io/enforce baseline or restricted"
+                        }
+                    ]
+                }
+            }, _created)
+            _policyBinding = _object("access-policy-binding", _all, {
+                apiVersion = "admissionregistration.k8s.io/v1"
+                kind = "ValidatingAdmissionPolicyBinding"
+                metadata.name = _sa
+                spec = {policyName = _sa, validationActions = ["Deny"]}
+            }, _created)
+            # Rights only once the policy limits them.
+            _limited = (_isReady("access-policy") and _isReady("access-policy-binding")) or "access-role-binding" in _ocds
+            _roleBinding = _object("access-role-binding", _all, {
+                apiVersion = "rbac.authorization.k8s.io/v1"
+                kind = "ClusterRoleBinding"
+                metadata.name = _sa
+                roleRef = {apiGroup = "rbac.authorization.k8s.io", kind = "ClusterRole", name = _sa}
+                subjects = [{kind = "ServiceAccount", name = _sa, namespace = _saNs}]
+            }, _created)
+            # Long-lived: provider-kubernetes cannot renew a TokenRequest token.
+            # Never updated, so the token controller's fields stay.
+            _tokenName = "{}-token".format(_sa)
+            _token = _object("access-token", ["Observe", "Create", "Delete"], {
+                apiVersion = "v1"
+                kind = "Secret"
+                metadata = {
+                    name = _tokenName
+                    namespace = _saNs
+                    annotations = {"kubernetes.io/service-account.name" = _sa}
+                }
+                type = "kubernetes.io/service-account-token"
+            }, _created)
+            # An Object that manages its target surfaces no connection details,
+            # hence a second one that only reads. It observes the ServiceAccount:
+            # an observed Secret would stand in status.atProvider.
+            _tokenRead = _object("access-token-read", ["Observe"], {
+                apiVersion = "v1"
+                kind = "ServiceAccount"
+                metadata = {name = _sa, namespace = _saNs}
+            }, _created) | {
+                spec = {
+                    writeConnectionSecretToRef.name = "{}-access".format(_xr)
+                    connectionDetails = [
+                        {
+                            apiVersion = "v1"
+                            kind = "Secret"
+                            name = _tokenName
+                            namespace = _saNs
+                            fieldPath = "data.token"
+                            toConnectionSecretKey = "token"
+                        }
+                        {
+                            apiVersion = "v1"
+                            kind = "Secret"
+                            name = _tokenName
+                            namespace = _saNs
+                            fieldPath = "data[ca.crt]"
+                            toConnectionSecretKey = "ca"
+                        }
+                        {
+                            apiVersion = "v1"
+                            kind = "Endpoints"
+                            name = "kubernetes"
+                            namespace = "default"
+                            fieldPath = "subsets[0].addresses[0].ip"
+                            toConnectionSecretKey = "apiserverIp"
+                        }
+                    ]
+                }
+            }
+            _readToken = _isReady("access-token") or "access-token-read" in _ocds
+            # On this cluster, not on the target. The Secret it names comes from
+            # the next step.
+            _hasKubeconfig = "kubeconfig" in _ocds
+            _config = _objectOn("in-cluster", "provider-config", _all, {
+                apiVersion = "kubernetes.m.crossplane.io/v1alpha1"
+                kind = "ClusterProviderConfig"
+                metadata.name = _narrow
+                spec.credentials = {
+                    source = "Secret"
+                    secretRef = {name = "{}-kubeconfig".format(_xr), namespace = _xrNs, key = "kubeconfig"}
+                }
+            }, _created)
+
+            # --- status -------------------------------------------------------
+            _check = lambda name: str, ok: bool, message: str -> any {
+                {name = name, ok = ok, message = "" if ok else message}
+            }
+            _checks = [
+                _check("cilium", _isReady("check-cilium"), "Cilium needs socketLB.hostNamespaceOnly=true, otherwise micro-VMs reach no Service and no DNS")
+                _check("gateway", _isReady("check-gateway"), "Gateway {}/{} is missing or not programmed".format(_gatewayNs, _gatewayName))
+            ] + ([
+                _check("secret-store", _isReady("check-secret-store"), "ClusterSecretStore {} is missing or not ready".format(_store))
+            ] if _store else []) + ([
+                _check("ca", _isReady("check-ca"), "ConfigMap {} is missing in namespace default".format(_caMap))
+            ] if _caMap else []) + [
+                _check("kata-{}".format(n), _isReady(_nodeKey(i)), "Kata is not installed on node {}".format(n))
+                for i, n in _spec.nodes
+            ] + [
+                _check("access", _isReady("provider-config") and _isReady("access-role-binding"), "the access for micro-vm orders is not complete yet")
+            ]
+            _status = {
+                apiVersion = oxr.apiVersion
+                kind = oxr.kind
+                metadata = {name = _xr, namespace = _xrNs}
+                status = {
+                    ready = all_true([c.ok for c in _checks])
+                    providerConfigName = _narrow
+                    message = "; ".join([c.message for c in _checks if not c.ok])
+                    checks = _checks
+                }
+            }
+
+            items = [
+                _status
+                _cilium
+                _gatewayCheck
+                _accessNs
+                _account
+                _role
+                _policy
+                _policyBinding
+                _token
+            ] + _nodes + ([_storeCheck] if _store else []) + ([_caCheck] if _caMap else []) + ([_kataSource, _kataInstall] if _startKata else []) + ([_roleBinding] if _limited else []) + ([_tokenRead] if _readToken else []) + ([_config] if _hasKubeconfig else [])
+
+    # The kubeconfig, a plain Secret beside the XR. Not a provider-kubernetes
+    # Object: the token would stand in its spec.
+    - step: kubeconfig
+      functionRef:
+        name: function-go-templating
+      input:
+        apiVersion: gotemplating.fn.crossplane.io/v1beta1
+        kind: GoTemplate
+        source: Inline
+        inline:
+          template: | # pragma: allowlist secret
+            {{- $xr := .observed.composite.resource }}
+            {{- $name := $xr.metadata.name }}
+            {{- $ns := $xr.metadata.namespace | default "crossplane-system" }}
+            {{- $cluster := $xr.spec.clusterName }}
+            ---
+            apiVersion: meta.gotemplating.fn.crossplane.io/v1alpha1
+            kind: ExtraResources
+            requirements:
+              access:
+                apiVersion: v1
+                kind: Secret
+                matchName: {{ $name }}-access
+                namespace: {{ $ns }}
+            {{- $data := dict }}
+            {{- with .extraResources }}{{ with index . "access" }}{{ with .items }}
+            {{- $data = (index . 0).resource.data | default dict }}
+            {{- end }}{{ end }}{{ end }}
+            {{- if and $data.token $data.ca $data.apiserverIp }}
+            ---
+            apiVersion: v1
+            kind: Secret
+            metadata:
+              name: {{ $name }}-kubeconfig
+              namespace: {{ $ns }}
+              annotations:
+                {{ setResourceNameAnnotation "kubeconfig" }}
+                gotemplating.fn.crossplane.io/ready: "True"
+            type: Opaque
+            stringData:
+              kubeconfig: |
+                apiVersion: v1
+                kind: Config
+                current-context: {{ $cluster }}
+                clusters:
+                  - name: {{ $cluster }}
+                    cluster:
+                      server: {{ $xr.spec.apiServer | default (printf "https://%s:6443" ($data.apiserverIp | b64dec)) }}
+                      certificate-authority-data: {{ $data.ca }}
+                users:
+                  - name: crossplane-micro-vm
+                    user:
+                      token: {{ $data.token | b64dec }}
+                contexts:
+                  - name: {{ $cluster }}
+                    context:
+                      cluster: {{ $cluster }}
+                      user: crossplane-micro-vm
+            {{- end }}
+
+    - step: automatically-detect-ready-composed-resources
+      functionRef:
+        name: function-auto-ready
