@@ -41,3 +41,12 @@ data:
   caConfigMap:
     name: cluster-trust-bundle
     key: trust-bundle.pem
+  # The oauth2-proxy's error page, among others for people who do not own the
+  # micro-VM. Left out: its own page. A Go template, see
+  # https://oauth2-proxy.github.io/oauth2-proxy/configuration/overview
+  errorPage: |
+    {{define "error.html"}}<!DOCTYPE html>
+    <title>{{ .StatusCode }} {{ .Title }}</title>
+    <h1>{{ .Title }}</h1>
+    <p>{{ .Message }}</p>
+    {{end}}
