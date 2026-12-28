@@ -10,6 +10,10 @@ metadata:
 data:
   # The micro-VM answers at microvm-<name>.<clusterName>.<clusterDomain>.
   clusterDomain: example.com
+  # ClusterProviderConfig of the target cluster. Left out: {cluster}-kubernetes,
+  # which has admin rights on clusters built with remote-cluster. micro-vm-host
+  # creates a narrow one under the name given here.
+  # providerConfigName: "{cluster}-micro-vm"
   # Left out: <clusterName>-gateway in `default`, listener `https`.
   # gateway: {name: demo1-gateway, namespace: default, sectionName: https}
   # Needs code-server as its entrypoint and user 1000. The plain image has no
