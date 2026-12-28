@@ -1,0 +1,162 @@
+# Everything runs: ready, with the URL.
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: image-build-vm-policy
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: vm-policy
+spec:
+  forProvider:
+    manifest:
+      apiVersion: cilium.io/v2
+      kind: CiliumNetworkPolicy
+      metadata: &id001
+        name: vscode
+        namespace: microvm-image-build
+status:
+  atProvider:
+    manifest:
+      apiVersion: cilium.io/v2
+      kind: CiliumNetworkPolicy
+      metadata: *id001
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: image-build-proxy-policy
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: proxy-policy
+spec:
+  forProvider:
+    manifest:
+      apiVersion: cilium.io/v2
+      kind: CiliumNetworkPolicy
+      metadata: &id001
+        name: oauth2-proxy
+        namespace: microvm-image-build
+status:
+  atProvider:
+    manifest:
+      apiVersion: cilium.io/v2
+      kind: CiliumNetworkPolicy
+      metadata: *id001
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: zitadel.stuttgart-things.com/v1alpha1
+kind: ZitadelOidcClient
+metadata:
+  name: image-build-oidc
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: oidc-client
+status:
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: image-build-vm
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: vm
+spec:
+  forProvider:
+    manifest:
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: &id001
+        name: vscode
+        namespace: microvm-image-build
+status:
+  atProvider:
+    manifest:
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: *id001
+      status:
+        availableReplicas: 1
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: image-build-proxy
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: proxy
+spec:
+  forProvider:
+    manifest:
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: &id001
+        name: oauth2-proxy
+        namespace: microvm-image-build
+status:
+  atProvider:
+    manifest:
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: *id001
+      status:
+        availableReplicas: 1
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: image-build-route
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: route
+spec:
+  forProvider:
+    manifest:
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata: &id001
+        name: vscode
+        namespace: microvm-image-build
+status:
+  atProvider:
+    manifest:
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: HTTPRoute
+      metadata: *id001
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess

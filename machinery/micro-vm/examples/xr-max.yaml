@@ -1,0 +1,18 @@
+---
+# Every field. The hosts are where Trivy gets its database; ghcr.io sends the
+# layers from pkg-containers.githubusercontent.com.
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: MicroVM
+metadata:
+  name: image-scan
+  namespace: default
+spec:
+  size: M
+  allowedHosts:
+    - mirror.gcr.io
+    - ghcr.io
+    - pkg-containers.githubusercontent.com
+  owner: user:default/jdoe
+  clusterName: demo1
+  runtimeClassName: kata-qemu-runtime-rs
+  environmentConfig: default
