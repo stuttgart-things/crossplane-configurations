@@ -15,6 +15,9 @@ spec:
       name: image-build-cookie-secret
     - apiVersion: kubernetes.m.crossplane.io/v1alpha1
       kind: Object
+      name: image-build-error-page
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
       name: image-build-namespace
     - apiVersion: kubernetes.m.crossplane.io/v1alpha1
       kind: Object
@@ -54,8 +57,8 @@ status:
     status: "True"
     type: Synced
   - lastTransitionTime: "2024-01-01T00:00:00Z"
-    message: 'Unready resources: cookie-generator, cookie-secret, namespace, and 7
-      more'
+    message: 'Unready resources: cookie-generator, cookie-secret, error-page, and
+      8 more'
     reason: Creating
     status: "False"
     type: Ready
@@ -147,6 +150,45 @@ spec:
     name: demo1-kubernetes
   readiness:
     policy: DeriveFromObject
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: error-page
+  labels:
+    crossplane.io/composite: image-build
+  name: image-build-error-page
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVM
+    name: image-build
+    uid: 1719baf3-b30f-5a5a-8339-b385921e55d0
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      data:
+        error.html: |
+          {{define "error.html"}}<!DOCTYPE html>
+          <title>{{ .StatusCode }} {{ .Title }}</title>
+          <h1>{{ .Title }}</h1>
+          <p>{{ .Message }}</p>
+          {{end}}
+      kind: ConfigMap
+      metadata:
+        name: error-page
+        namespace: microvm-image-build
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate
 ---
 apiVersion: kubernetes.m.crossplane.io/v1alpha1
 kind: Object

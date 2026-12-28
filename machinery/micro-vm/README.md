@@ -96,6 +96,9 @@ has no build tools and no scanner. `images/micro-vm-workspace` in
 stuttgart-things/stuttgart-things adds rootless BuildKit and Trivy, and explains
 what `newuidmap` needs under Kata.
 
+`errorPage` in the `EnvironmentConfig` replaces the oauth2-proxy's error page, for
+a lab's logo and wording. The page has to bring its images inline.
+
 ## Lifetime
 
 There is no expiry here. An order gets one from machinery-order-service (ADR 0008).

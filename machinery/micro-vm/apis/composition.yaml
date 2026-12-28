@@ -68,6 +68,7 @@ spec:
             _oidc = _env.oidc
             _vault = _env.vault
             _ca = _env?.caConfigMap or {}
+            _errorPage = _env?.errorPage or ""
             _caFile = "/etc/lab-ca/{}".format(_ca?.key or "trust-bundle.pem")
 
             # A comprehension instead of a dict merge: `|` on equal keys renders
@@ -345,6 +346,12 @@ spec:
                 metadata = {name = "owner", namespace = _ns}
                 data.users = _user
             }, _created)
+            _errorPageFile = _object("error-page", {
+                apiVersion = "v1"
+                kind = "ConfigMap"
+                metadata = {name = "error-page", namespace = _ns}
+                data = {"error.html" = _errorPage}
+            }, _created)
             # A pod of its own, outside the micro-VM: whoever has a shell in there
             # must not get at the client secret or the session key.
             _proxy = _object("proxy", {
@@ -383,7 +390,8 @@ spec:
                                     # claim is what the file is compared with.
                                     "--oidc-email-claim=preferred_username"
                                     "--authenticated-emails-file=/etc/oauth2-proxy/users"
-                                ] + (["--provider-ca-file=${_caFile}"] if _ca?.name else [])
+                                ] + (["--provider-ca-file=${_caFile}"] if _ca?.name else []) \
+                                    + (["--custom-templates-dir=/etc/oauth2-proxy-pages"] if _errorPage else [])
                                 envFrom = [
                                     {secretRef.name = "oidc-client"}
                                     {secretRef.name = "session-cookie"}
@@ -402,9 +410,11 @@ spec:
                                     requests = {cpu = "10m", memory = "32Mi"}
                                     limits.memory = "128Mi"
                                 }
-                                volumeMounts = [{name = "owner", mountPath = "/etc/oauth2-proxy", readOnly = True}] + _caMounts
+                                volumeMounts = [{name = "owner", mountPath = "/etc/oauth2-proxy", readOnly = True}] + _caMounts \
+                                    + ([{name = "error-page", mountPath = "/etc/oauth2-proxy-pages", readOnly = True}] if _errorPage else [])
                             }]
-                            volumes = [{name = "owner", configMap.name = "owner"}] + _caVolumes
+                            volumes = [{name = "owner", configMap.name = "owner"}] + _caVolumes \
+                                + ([{name = "error-page", configMap.name = "error-page"}] if _errorPage else [])
                         }
                     }
                 }
@@ -466,7 +476,7 @@ spec:
                 _cookieSecret
                 _ownerFile
                 _route
-            ] + ([_vm] if _startVm else []) + ([_clientSecret, _proxy] if _login else [])
+            ] + ([_errorPageFile] if _errorPage else []) + ([_vm] if _startVm else []) + ([_clientSecret, _proxy] if _login else [])
 
     - step: automatically-detect-ready-composed-resources
       functionRef:

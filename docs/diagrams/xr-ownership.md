@@ -136,7 +136,7 @@ Entry points (nothing in this repo depends on them): `cluster`, `micro-vm`, `pac
 | k8s | [namespace](../../k8s/namespace/) | `ManagedNamespace` | `resources.stuttgart-things.com` | Namespaced | v0.1.2 | — |
 | k8s | [volume-claim](../../k8s/volume-claim/) | `VolumeClaim` | `resources.stuttgart-things.com` | Namespaced | v0.1.0 | — |
 | machinery | [harvester-vm](../../machinery/harvester-vm/) | `HarvesterVM` | `resources.stuttgart-things.com` | Namespaced | v0.2.1 | `ansible-run`, `cloud-config`, `volume-claim` |
-| machinery | [micro-vm](../../machinery/micro-vm/) | `MicroVM` | `resources.stuttgart-things.com` | Namespaced | v0.1.0 | `zitadel-oidc-client` |
+| machinery | [micro-vm](../../machinery/micro-vm/) | `MicroVM` | `resources.stuttgart-things.com` | Namespaced | v0.2.0 | `zitadel-oidc-client` |
 | machinery | [proxmox-vm](../../machinery/proxmox-vm/) | `ProxmoxVM` | `resources.stuttgart-things.com` | Namespaced | v0.2.0 | — |
 | machinery | [proxmoxvm](../../machinery/proxmoxvm/) | `NativeProxmoxVM` | `resources.stuttgart-things.com` | Namespaced | v0.22.0 | `ansible-run` |
 | machinery | [rancher-cluster](../../machinery/rancher-cluster/) | `RancherCluster` | `resources.stuttgart-things.com` | Namespaced | v0.13.0 | `vault-auth` |
