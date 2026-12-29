@@ -285,7 +285,8 @@ spec:
                 kind = "ServiceAccount"
                 metadata = {name = _sa, namespace = _saNs}
             }, _created) | {
-                spec = {
+                # `spec:` merges, `spec =` would replace the whole spec.
+                spec: {
                     writeConnectionSecretToRef.name = "{}-access".format(_xr)
                     connectionDetails = [
                         {
@@ -329,6 +330,53 @@ spec:
                 }
             }, _created)
 
+            # --- order of deletion --------------------------------------------
+            # An order's objects are still being removed after the MicroVM is
+            # gone, and they need this access for it. The ClusterProviderConfig
+            # stays while one of them uses it, so everything waits for its Object.
+            # The policy outlives the rights it limits.
+            _objectKind = {apiVersion = "kubernetes.m.crossplane.io/v1alpha1", kind = "Object"}
+            _hold = lambda key: str, of: any, by: str -> any {
+                {
+                    apiVersion = "protection.crossplane.io/v1beta1"
+                    kind = "Usage"
+                    metadata = {
+                        name = "{}-hold-{}".format(_xr, key)
+                        namespace = _xrNs
+                        annotations = {"krm.kcl.dev/composition-resource-name" = "hold-{}".format(key)}
+                    }
+                    spec = {
+                        of = of
+                        by = {
+                            apiVersion = _objectKind.apiVersion
+                            kind = _objectKind.kind
+                            resourceRef.name = "{}-{}".format(_xr, by)
+                        }
+                        replayDeletion = True
+                    }
+                }
+            }
+            _holdObject = lambda key: str, by: str -> any {
+                _hold(key, {
+                    apiVersion = _objectKind.apiVersion
+                    kind = _objectKind.kind
+                    resourceRef.name = "{}-{}".format(_xr, key)
+                }, by)
+            }
+            _holds = ([
+                _hold("kubeconfig", {
+                    apiVersion = "v1"
+                    kind = "Secret"
+                    resourceRef.name = "{}-kubeconfig".format(_xr)
+                }, "provider-config")
+            ] + [
+                _holdObject(k, "provider-config")
+                for k in ["access-namespace", "access-account", "access-token", "access-role", "access-role-binding"]
+            ] if "provider-config" in _ocds else []) + ([
+                _holdObject(k, "access-role-binding")
+                for k in ["access-policy", "access-policy-binding"]
+            ] if "access-role-binding" in _ocds else [])
+
             # --- status -------------------------------------------------------
             _check = lambda name: str, ok: bool, message: str -> any {
                 {name = name, ok = ok, message = "" if ok else message}
@@ -368,7 +416,7 @@ spec:
                 _policy
                 _policyBinding
                 _token
-            ] + _nodes + ([_storeCheck] if _store else []) + ([_caCheck] if _caMap else []) + ([_kataSource, _kataInstall] if _startKata else []) + ([_roleBinding] if _limited else []) + ([_tokenRead] if _readToken else []) + ([_config] if _hasKubeconfig else [])
+            ] + _nodes + ([_storeCheck] if _store else []) + ([_caCheck] if _caMap else []) + ([_kataSource, _kataInstall] if _startKata else []) + ([_roleBinding] if _limited else []) + ([_tokenRead] if _readToken else []) + ([_config] if _hasKubeconfig else []) + _holds
 
     # The kubeconfig, a plain Secret beside the XR. Not a provider-kubernetes
     # Object: the token would stand in its spec.

@@ -4,8 +4,9 @@ Prepares an existing cluster for [micro-vm](../micro-vm/) orders, from one
 namespaced `MicroVMHost` XR per cluster: Kata Containers, a narrow access for the
 orders, and a report of what the cluster still lacks.
 
-> **Not tested on a cluster yet**, only rendered. The rights and the admission
-> policy are the ones `kata-labul` runs with.
+> **Needs >= v0.1.1.** v0.1.0 never finishes the access, the API server rejects one
+> of its Objects. Tested on 2026-12-29 with one RKE2 node (v1.35.10, Cilium 1.19.5)
+> and a `MicroVM`, without a ZITADEL login. Not tested: k3s, more than one node.
 
 ```yaml
 apiVersion: resources.stuttgart-things.com/v1alpha1
@@ -82,9 +83,10 @@ built with remote-cluster. The render fails when both names are the same.
 
 ## Deleting
 
-Delete the `MicroVM`s of the cluster first: the access goes with this XR, and
-without it Crossplane cannot remove them. Kata, its Flux objects and the node label
-stay, because removing Kata stops running micro-VMs and restarts the node's service.
+The access stays until no object of a `MicroVM` uses it any more (`Usage`s
+`<name>-hold-*`), so the order of deletion does not matter. The admission policy goes
+after the rights it limits. Kata, its Flux objects and the node label stay, because
+removing Kata stops running micro-VMs and restarts the node's service.
 
 ## Not included
 
