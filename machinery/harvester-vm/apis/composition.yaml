@@ -384,6 +384,36 @@ spec:
             {{-     $ansibleReady = eq (dig "status" "succeeded" "" $observedAns.resource) "True" }}
             {{-   end }}
             {{- end }}
+            {{- /* Ready only once the IP is known (#614). The VM Object turns
+                   Ready with KubeVirt, before the guest agent reports, so the
+                   XR was Ready with an empty status.share.ip. $holdReady marks
+                   the VMI Object below as not ready.
+
+                   LATCH: a missing IP only holds back an XR that is not Ready
+                   yet. The agent drops the IP during a guest reboot while the
+                   VM stays Running, and that must not take Ready away. The
+                   memory is the XR's own Ready condition, so it is released
+                   as soon as anything else makes the XR unready (VM stopped):
+                   the next start waits for its IP again. XRs that are Ready
+                   when this version is rolled out stay Ready.
+
+                   Ansible: the AnsibleRun is composed only with an IP. Until
+                   then nothing in the desired state stands for the pending
+                   run, so it holds Ready back too, latched or not. Once it is
+                   composed, its own Ready (PipelineRun Succeeded) decides. */}}
+            {{- $wasReady := false }}
+            {{- range (dig "status" "conditions" list $xr) }}
+            {{-   if and (eq .type "Ready") (eq .status "True") }}{{ $wasReady = true }}{{ end }}
+            {{- end }}
+            {{- $waitForIP := dig "waitForIP" true $xr.spec.vm }}
+            {{- $holdReady := and $waitForIP (eq $ip "") (not $wasReady) }}
+            {{- if $ansEnabled }}
+            {{-   $observedAns := index (.observed.resources | default dict) (print $vmName "-ansible-run") | default dict }}
+            {{-   $ansExists := dig "resource" "spec" "pipelineRunName" "" $observedAns }}
+            {{-   if not (or $ansExists (and (eq $phase "Running") (ne $ip ""))) }}
+            {{-     $holdReady = true }}
+            {{-   end }}
+            {{- end }}
             ---
             apiVersion: kubernetes.m.crossplane.io/v1alpha1
             kind: Object
@@ -560,6 +590,11 @@ spec:
             metadata:
               annotations:
                 {{ setResourceNameAnnotation (print $vmName "-vmi") }}
+                {{- if $holdReady }}
+                # Read and removed by function-go-templating; never reaches the
+                # Object. function-auto-ready leaves an explicit value alone.
+                gotemplating.fn.crossplane.io/ready: "False"
+                {{- end }}
               labels:
                 app.kubernetes.io/name: harvester-vm
                 app.kubernetes.io/instance: {{ $vmName }}
@@ -785,7 +820,9 @@ spec:
     # without this step they stay Unspecified and the HarvesterVM never reports
     # Ready even when the VM is Running. Paired with the VM Object's
     # readiness.policy: DeriveFromObject (so its Object-level Ready tracks the
-    # KubeVirt VM rather than the stuck SuccessfulCreate heuristic).
+    # KubeVirt VM rather than the stuck SuccessfulCreate heuristic). The VMI
+    # Object is the exception while the IP is missing: create-vm marks it not
+    # ready itself (#614).
     # -------------------------------------------------------------------------
     - step: automatically-detect-ready-composed-resources
       functionRef:

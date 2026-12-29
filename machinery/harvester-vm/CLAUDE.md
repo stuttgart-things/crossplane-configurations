@@ -122,6 +122,14 @@ and is only populated by the **in-guest QEMU guest agent**. So:
   showed up ~10 min after Ready. The field needs provider-kubernetes started
   with `--enable-watches` (DeploymentRuntimeConfig); without it, it is ignored
   and the poll applies as before.
+- **Ready waits for the IP** (v0.2.2, #614). While it is missing, `create-vm`
+  marks the VMI Object `gotemplating.fn.crossplane.io/ready: "False"`, and
+  function-auto-ready leaves an explicit value alone. LATCH: it only holds back
+  an XR whose observed `Ready` condition is not already True, because a guest
+  reboot drops the IP while the VM keeps running. Do not store the latch in
+  `status`: the condition is released on a stop and covers XRs that existed
+  before the upgrade. With Ansible, a run that is not composed yet holds Ready
+  back regardless of the latch. Opt-out: `spec.vm.waitForIP: false`.
 - `status.share.ip` deliberately mirrors the OpenTofu leaves' convention so a
   `HarvesterVM` can later feed the shared `vm-provision` / Ansible layer.
 

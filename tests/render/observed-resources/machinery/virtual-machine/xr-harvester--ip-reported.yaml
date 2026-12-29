@@ -1,0 +1,21 @@
+# #614: HarvesterVM Ready with its IP. Expected: Ready=True and status.share.ip
+# filled in the same render.
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: HarvesterVM
+metadata:
+  name: vm-harvester
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: vm-harvester
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: Available
+      lastTransitionTime: "2024-01-01T00:00:00Z"
+  vm:
+    name: vm-harvester
+    ready: true
+  share:
+    ip: ["10.31.104.50"]
+  ansibleReady: true

@@ -1,0 +1,81 @@
+---
+# #614: as xr--ip-pending, but the agent has reported. Expected: Ready=True and
+# the IP on status.share.ip in the same render.
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: VolumeClaim
+metadata:
+  name: dev9
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: volume-claim
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: Available
+      lastTransitionTime: "2024-01-01T00:00:00Z"
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: CloudInit
+metadata:
+  name: dev9
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: cloud-init
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: Available
+      lastTransitionTime: "2024-01-01T00:00:00Z"
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: dev9-vm
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: dev9-vm
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: Available
+      lastTransitionTime: "2024-01-01T00:00:00Z"
+  atProvider:
+    manifest:
+      apiVersion: kubevirt.io/v1
+      kind: VirtualMachine
+      metadata:
+        name: dev9
+        namespace: vms
+      status:
+        ready: true
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: dev9-vmi
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: dev9-vmi
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: Available
+      lastTransitionTime: "2024-01-01T00:00:00Z"
+  atProvider:
+    manifest:
+      apiVersion: kubevirt.io/v1
+      kind: VirtualMachineInstance
+      metadata:
+        name: dev9
+        namespace: vms
+      status:
+        phase: Running
+        interfaces:
+          - name: default
+            mac: "02:00:00:00:00:01"
+            ipAddress: 10.31.104.50
+            ipAddresses: ["10.31.104.50"]

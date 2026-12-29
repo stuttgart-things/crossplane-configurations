@@ -19,6 +19,7 @@ Per-VM settings (vm name, cpu, memory, disk, cloud-init users/packages, …) com
 - **Shared defaults via EnvironmentConfig** — `spec.environmentConfig` (default `default`) selects a Crossplane `EnvironmentConfig` (matched by the config-scoped label `harvester-vm.resources.stuttgart-things.com/environment`) whose `data` supplies per-environment defaults for `providerConfigRef`, `storageClassName`, `namespace`, `networkName` and `imageId`. Anything set explicitly on the XR spec wins; if no EnvironmentConfig matches, XR spec / built-in defaults apply. The label key is namespaced to this Configuration so it never collides with another Configuration's EnvironmentConfig. See [`examples/environmentconfig.yaml`](examples/environmentconfig.yaml).
 - **Harvester image wiring** — `imageId` is rendered into the PVC annotation `harvesterhci.io/imageId`.
 - **VM IP on status** — an Observe-only provider-kubernetes `Object` reads the `VirtualMachineInstance` and the Composition lifts its agent-reported IP onto `status.share.ip` (and the VMI `phase` onto `status.vm.ready`). This matches the `status.share.ip` convention of the OpenTofu-backed VM Configurations, so a `HarvesterVM` can feed the same shared provisioning / Ansible layer. **Requires the in-guest QEMU guest agent** — `cloudInit.packages` defaults to `[qemu-guest-agent]` for this reason; on a bridge/Multus network the VMI reports no IP without it.
+- **Ready means reachable** — the XR reports Ready only once `status.share.ip` is filled, and with Ansible enabled only after the run has succeeded. See [When is the VM Ready?](#when-is-the-vm-ready).
 - **Optional Ansible base-OS provisioning** — set `spec.ansible.enabled: true` to emit an `AnsibleRun` (Tekton PipelineRun) **after** the VM is Running and its IP is known; the IP auto-populates the Ansible inventory (`all+["<ip>"]`). Disabled by default — a plain `HarvesterVM` creates only the VM. Reuses the same IP gate as the OpenTofu path. Composes the repo's [`ansible-run`](../../cicd/ansible-run/) Configuration (declared as `dependsOn`).
 
 ## Status
@@ -50,6 +51,7 @@ Per-VM settings (vm name, cpu, memory, disk, cloud-init users/packages, …) com
 | `cloudInit.*` | XR | various | domain, users, runcmd, … (see XRD) |
 | `vm.cpu.cores` | XR (required) | - | vCPU cores |
 | `vm.resources.memory` / `vm.resources.cpu` | XR (required) | - | Memory / CPU limits |
+| `vm.waitForIP` | XR | `true` | Report Ready only once the VM has an IP. `false` for images without the QEMU guest agent, see [When is the VM Ready?](#when-is-the-vm-ready) |
 | `vm.networks` | XR | from EnvironmentConfig `networkName` | Multus networks; one `default` interface to `networkName` when omitted |
 | `vm.networks[].macAddress` | XR | the VM's current MAC | Fixed MAC, e.g. for a static DHCP lease. Required when the XR takes over an existing VM, see [MAC address](#mac-address) |
 | `vm.hostDevices` | XR | - | PCI passthrough (`[{name, deviceName}]`), e.g. a GPU. See [PCI passthrough](#pci-passthrough-gpu) |
@@ -80,6 +82,24 @@ See [`examples/xr.yaml`](examples/xr.yaml) — VM sized per spec, infra inherite
 ### Maximum
 
 See [`examples/xr-max.yaml`](examples/xr-max.yaml) — every field set explicitly, overriding all EnvironmentConfig defaults.
+
+## When is the VM Ready?
+
+| Situation | Ready |
+|---|---|
+| VM runs, guest agent has not reported an IP yet | `False`, unready resource `<vmName>-vmi` |
+| IP is on `status.share.ip` | `True` |
+| Ansible enabled, run not started or still running | `False` |
+| IP disappears after Ready (guest reboot) | stays `True`; `status.share.ip` is `[]` until the agent reports again |
+| VM stopped | `False`; the next start waits for its IP again |
+
+The Composition remembers "was Ready" through the XR's own `Ready` condition,
+not through a field of its own. A VM that is Ready when this version is rolled
+out therefore stays Ready.
+
+A VM without the QEMU guest agent never reports an IP. Set
+`spec.vm.waitForIP: false` for it. It has no effect with `ansible.enabled`: the
+run needs the IP for its inventory.
 
 ## MAC address
 

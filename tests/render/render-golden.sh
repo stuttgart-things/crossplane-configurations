@@ -167,18 +167,27 @@ for c in $CONFIGS; do
     rendered=$((rendered + 1))
   done
 
-  # Observed-COMPOSED-state scenarios: tests/render/observed-resources/<config>/
-  # <xr>--<scenario>.yaml renders examples/<xr>.yaml once more with that file as
-  # --observed-resources, into golden <xr>--<scenario>.yaml. --extra-resources
-  # cannot reach `ocds` (see README), and branches that read a composed
-  # resource's observed status -- a failed PipelineRun (#527), a Ready VM --
-  # otherwise render in no snapshot at all.
-  for obs in $(find "tests/render/observed-resources/$c" -maxdepth 1 -type f \
-                 -name '*--*.yaml' 2>/dev/null | sort); do
-    obase=$(basename "$obs" .yaml)
+  # Scenarios: examples/<xr>.yaml rendered once more, into golden
+  # <xr>--<scenario>.yaml, with one or both of
+  #
+  #   tests/render/observed-resources/<config>/<xr>--<scenario>.yaml
+  #     passed as --observed-resources. --extra-resources cannot reach `ocds`
+  #     (see README), and branches that read a composed resource's observed
+  #     status -- a failed PipelineRun (#527), a Ready VM -- otherwise render in
+  #     no snapshot at all.
+  #   tests/render/xr-overlays/<config>/<xr>--<scenario>.yaml
+  #     deep-merged onto the example XR. For what belongs to the XR itself: its
+  #     observed status (a Ready condition from the last reconcile, #614), or a
+  #     spec variant too small for an example of its own.
+  scenarios=$(find "tests/render/observed-resources/$c" "tests/render/xr-overlays/$c" \
+                -maxdepth 1 -type f -name '*--*.yaml' -exec basename {} .yaml \; \
+                2>/dev/null | sort -u || true)
+  for obase in $scenarios; do
+    obs="tests/render/observed-resources/$c/${obase}.yaml"
+    overlay="tests/render/xr-overlays/$c/${obase}.yaml"
     xr="$c/examples/${obase%%--*}.yaml"
     if [ ! -f "$xr" ]; then
-      echo "render-golden: FAILED $obs names no example XR ($xr)" >&2
+      echo "render-golden: FAILED $c scenario $obase names no example XR ($xr)" >&2
       [ -n "$extra_dir" ] && rm -rf "$extra_dir"
       exit 1
     fi
@@ -186,13 +195,21 @@ for c in $CONFIGS; do
     mkdir -p "$(dirname "$out")"
     extra_arg=""
     [ -n "$extra_dir" ] && extra_arg="--extra-resources $extra_dir"
+    [ -f "$obs" ] && extra_arg="$extra_arg --observed-resources $obs"
+    merged=""
+    if [ -f "$overlay" ]; then
+      merged=$(mktemp --suffix=.yaml)
+      yq ea 'select(fileIndex == 0) * select(fileIndex == 1)' "$xr" "$overlay" > "$merged"
+      xr="$merged"
+    fi
     set +e
     # shellcheck disable=SC2086
-    crossplane render "$xr" "$comp" "$funcs" --observed-resources "$obs" $extra_arg $IMAGE_ARG > "$out.tmp" 2>"$out.err"
+    crossplane render "$xr" "$comp" "$funcs" $extra_arg $IMAGE_ARG > "$out.tmp" 2>"$out.err"
     rc=$?
     set -e
+    [ -n "$merged" ] && rm -f "$merged"
     if [ "$rc" -ne 0 ]; then
-      echo "render-golden: FAILED $obs (rc=$rc)" >&2
+      echo "render-golden: FAILED $c scenario $obase (rc=$rc)" >&2
       sed 's/^/    /' "$out.err" >&2 || true
       rm -f "$out.tmp" "$out.err"
       [ -n "$extra_dir" ] && rm -rf "$extra_dir"

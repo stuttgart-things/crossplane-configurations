@@ -1,0 +1,7 @@
+# The XR was Ready after the last reconcile (#614).
+status:
+  conditions:
+    - type: Ready
+      status: "True"
+      reason: Available
+      lastTransitionTime: "2024-01-01T00:00:00Z"
