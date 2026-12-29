@@ -472,6 +472,20 @@ spec:
     name: kubernetes
     namespace: default
     toConnectionSecretKey: apiserverIp
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: crossplane-micro-vm
+        namespace: crossplane-machinery
+  managementPolicies:
+  - Observe
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate
   writeConnectionSecretToRef:
     name: demo1-access
 ---

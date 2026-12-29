@@ -283,6 +283,37 @@ def check_examples_against_xrd(config: str, cdir: Path, f: Findings) -> None:
                             f"and CI verify fails with \"additionalProperties not allowed\"")
 
 
+def check_golden_objects(root: Path, config: str, f: Findings) -> None:
+    """Every provider-kubernetes Object in a golden needs a manifest and a target.
+
+    A golden records what was rendered, right or wrong. micro-vm-host v0.1.0
+    shipped an Object without spec.forProvider: in KCL `x | {spec = {...}}`
+    REPLACES spec, `spec: {...}` merges. Render and goldens were green, the API
+    server rejected it on the first cluster.
+    """
+    for path in sorted((root / "tests/render/golden" / config).glob("*.yaml")):
+        try:
+            docs = load_yaml_docs(path)
+        except Exception as exc:  # noqa: BLE001
+            f.error(config, f"golden {path.name}: unparseable ({exc})")
+            continue
+        for doc in docs:
+            if not isinstance(doc, dict) or doc.get("kind") != "Object":
+                continue
+            if not str(doc.get("apiVersion")).startswith("kubernetes.m.crossplane.io/"):
+                continue
+            spec = doc.get("spec") or {}
+            missing = [n for n, v in (
+                ("forProvider.manifest", (spec.get("forProvider") or {}).get("manifest")),
+                ("providerConfigRef", spec.get("providerConfigRef")),
+            ) if not v]
+            if missing:
+                name = (doc.get("metadata") or {}).get("name")
+                f.error(config, f"golden {path.name}: Object {name} has no spec."
+                                f"{' and no spec.'.join(missing)} — in KCL, `spec =` in a "
+                                f"merge replaces the whole spec, use `spec: {{...}}`")
+
+
 def check_composition(config: str, cdir: Path, f: Findings) -> None:
     path = cdir / "apis/composition.yaml"
     if not path.is_file():
@@ -1000,6 +1031,7 @@ def main() -> int:
         check_definition(config, cdir, f)
         check_examples_against_xrd(config, cdir, f)
         check_composition(config, cdir, f)
+        check_golden_objects(root, config, f)
         check_functions(config, cdir, f)
 
     check_readme_table(root, configs, f)

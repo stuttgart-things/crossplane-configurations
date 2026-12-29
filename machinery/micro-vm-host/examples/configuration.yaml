@@ -4,4 +4,4 @@ kind: Configuration
 metadata:
   name: micro-vm-host
 spec:
-  package: ghcr.io/stuttgart-things/crossplane-configurations/micro-vm-host:v0.1.0
+  package: ghcr.io/stuttgart-things/crossplane-configurations/micro-vm-host:v0.1.1
