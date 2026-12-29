@@ -1,0 +1,56 @@
+---
+# One per lab, on the management cluster. Selected by the label, from
+# spec.environmentConfig of the XR.
+apiVersion: apiextensions.crossplane.io/v1beta1
+kind: EnvironmentConfig
+metadata:
+  name: micro-vm-default
+  labels:
+    micro-vm.resources.stuttgart-things.com/environment: default
+data:
+  # The micro-VM answers at microvm-<name>.<clusterName>.<clusterDomain>.
+  clusterDomain: example.com
+  # ClusterProviderConfig of the target cluster. Left out: {cluster}-kubernetes,
+  # which has admin rights on clusters built with remote-cluster. micro-vm-host
+  # creates a narrow one under the name given here.
+  # providerConfigName: "{cluster}-micro-vm"
+  # Left out: <clusterName>-gateway in `default`, listener `https`.
+  # gateway: {name: demo1-gateway, namespace: default, sectionName: https}
+  # Needs code-server as its entrypoint and user 1000. The plain image has no
+  # build tools and no scanner: a lab that wants them builds its own.
+  image: docker.io/codercom/code-server:4.151.0
+  proxyImage: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
+  # Open for every micro-VM: the registry of the base images and the LLM
+  # gateway. NOT mirror.gcr.io or ghcr.io, where Trivy gets its database.
+  baseHosts:
+    - registry-1.docker.io
+    - auth.docker.io
+    # Docker Hub sends the layers from one of these.
+    - production.cloudfront.docker.com
+    - production.cloudflare.docker.com
+    - llm.example.com
+  oidc:
+    domain: zitadel.example.com
+    # orgId: "123456789012345678"
+    project: micro-vm
+    credentialsSecretName: zitadel-terraform # pragma: allowlist secret
+    stateProviderConfigName: default
+  vault:
+    providerConfigName: vault-cluster-secrets
+    mount: cicd
+    # ClusterSecretStore on the target cluster that reads this mount.
+    secretStore: vault-cicd # pragma: allowlist secret
+  # ConfigMap in every namespace of the target cluster (trust-manager), public
+  # CAs included. Left out: the images' own CAs.
+  caConfigMap:
+    name: cluster-trust-bundle
+    key: trust-bundle.pem
+  # The oauth2-proxy's error page, among others for people who do not own the
+  # micro-VM. Left out: its own page. A Go template, see
+  # https://oauth2-proxy.github.io/oauth2-proxy/configuration/overview
+  errorPage: |
+    {{define "error.html"}}<!DOCTYPE html>
+    <title>{{ .StatusCode }} {{ .Title }}</title>
+    <h1>{{ .Title }}</h1>
+    <p>{{ .Message }}</p>
+    {{end}}

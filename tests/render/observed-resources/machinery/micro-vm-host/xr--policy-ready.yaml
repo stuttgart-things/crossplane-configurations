@@ -1,0 +1,122 @@
+# The policy is active and the node labelled: the rights and Kata follow, the checks fail.
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: demo1-access-policy
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: access-policy
+spec:
+  forProvider:
+    manifest:
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: ValidatingAdmissionPolicy
+      metadata:
+        name: crossplane-micro-vm
+status:
+  atProvider:
+    manifest:
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: ValidatingAdmissionPolicy
+      metadata:
+        name: crossplane-micro-vm
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: demo1-access-policy-binding
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: access-policy-binding
+spec:
+  forProvider:
+    manifest:
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: ValidatingAdmissionPolicyBinding
+      metadata:
+        name: crossplane-micro-vm
+status:
+  atProvider:
+    manifest:
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: ValidatingAdmissionPolicyBinding
+      metadata:
+        name: crossplane-micro-vm
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: demo1-access-token
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: access-token
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: crossplane-micro-vm-token
+        namespace: crossplane-machinery
+status:
+  atProvider:
+    manifest:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: crossplane-micro-vm-token
+        namespace: crossplane-machinery
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: demo1-node-0
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: node-0
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Node
+      metadata:
+        name: demo1.example.com
+        labels:
+          stuttgart-things.com/kata: 'true'
+status:
+  atProvider:
+    manifest:
+      apiVersion: v1
+      kind: Node
+      metadata:
+        name: demo1.example.com
+        labels:
+          stuttgart-things.com/kata: 'true'
+  conditions:
+  - type: Ready
+    status: 'False'
+    reason: Unavailable
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess

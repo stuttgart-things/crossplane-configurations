@@ -1,0 +1,771 @@
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: MicroVMHost
+metadata:
+  name: demo1
+  namespace: default
+spec:
+  crossplane:
+    resourceRefs:
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo1-access-account
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo1-access-namespace
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo1-access-policy
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo1-access-policy-binding
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo1-access-role
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo1-access-role-binding
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo1-access-token
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo1-access-token-read
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo1-check-ca
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo1-check-cilium
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo1-check-gateway
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo1-check-secret-store
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo1-kata
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo1-kata-source
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: demo1-node-0
+    - apiVersion: v1
+      kind: Secret
+      name: demo1-kubeconfig
+status:
+  checks:
+  - message: Cilium needs socketLB.hostNamespaceOnly=true, otherwise micro-VMs reach
+      no Service and no DNS
+    name: cilium
+    ok: false
+  - message: Gateway default/demo1-gateway is missing or not programmed
+    name: gateway
+    ok: false
+  - message: ClusterSecretStore vault-cicd is missing or not ready
+    name: secret-store
+    ok: false
+  - message: ConfigMap cluster-trust-bundle is missing in namespace default
+    name: ca
+    ok: false
+  - message: Kata is not installed on node demo1.example.com
+    name: kata-demo1.example.com
+    ok: false
+  - message: the access for micro-vm orders is not complete yet
+    name: access
+    ok: false
+  conditions:
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: WatchCircuitClosed
+    status: "True"
+    type: Responsive
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: ReconcileSuccess
+    status: "True"
+    type: Synced
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    message: 'Unready resources: access-account, access-namespace, access-role, and
+      9 more'
+    reason: Creating
+    status: "False"
+    type: Ready
+  message: Cilium needs socketLB.hostNamespaceOnly=true, otherwise micro-VMs reach
+    no Service and no DNS; Gateway default/demo1-gateway is missing or not programmed;
+    ClusterSecretStore vault-cicd is missing or not ready; ConfigMap cluster-trust-bundle
+    is missing in namespace default; Kata is not installed on node demo1.example.com;
+    the access for micro-vm orders is not complete yet
+  providerConfigName: demo1-micro-vm
+  ready: false
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: access-account
+  labels:
+    crossplane.io/composite: demo1
+  name: demo1-access-account
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVMHost
+    name: demo1
+    uid: aca83c42-1e8a-5bc2-a78c-710fcce33399
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: crossplane-micro-vm
+        namespace: crossplane-machinery
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: access-namespace
+  labels:
+    crossplane.io/composite: demo1
+  name: demo1-access-namespace
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVMHost
+    name: demo1
+    uid: aca83c42-1e8a-5bc2-a78c-710fcce33399
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: crossplane-machinery
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: access-policy
+  labels:
+    crossplane.io/composite: demo1
+  name: demo1-access-policy
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVMHost
+    name: demo1
+    uid: aca83c42-1e8a-5bc2-a78c-710fcce33399
+spec:
+  forProvider:
+    manifest:
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: ValidatingAdmissionPolicy
+      metadata:
+        name: crossplane-micro-vm
+      spec:
+        failurePolicy: Fail
+        matchConditions:
+        - expression: request.userInfo.username == "system:serviceaccount:crossplane-machinery:crossplane-micro-vm"
+          name: only-this-identity
+        matchConstraints:
+          resourceRules:
+          - apiGroups:
+            - '*'
+            apiVersions:
+            - '*'
+            operations:
+            - CREATE
+            - UPDATE
+            - DELETE
+            resources:
+            - '*'
+        validations:
+        - expression: request.namespace.startsWith("microvm-")
+          message: crossplane-micro-vm may write in namespaces microvm-* only
+        - expression: request.kind.kind != "Namespace" || request.operation == "DELETE"
+            || (has(object.metadata.labels) && "pod-security.kubernetes.io/enforce"
+            in object.metadata.labels && object.metadata.labels["pod-security.kubernetes.io/enforce"]
+            in ["baseline", "restricted"])
+          message: a microvm-* namespace needs pod-security.kubernetes.io/enforce
+            baseline or restricted
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: access-policy-binding
+  labels:
+    crossplane.io/composite: demo1
+  name: demo1-access-policy-binding
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVMHost
+    name: demo1
+    uid: aca83c42-1e8a-5bc2-a78c-710fcce33399
+spec:
+  forProvider:
+    manifest:
+      apiVersion: admissionregistration.k8s.io/v1
+      kind: ValidatingAdmissionPolicyBinding
+      metadata:
+        name: crossplane-micro-vm
+      spec:
+        policyName: crossplane-micro-vm
+        validationActions:
+        - Deny
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: access-role
+  labels:
+    crossplane.io/composite: demo1
+  name: demo1-access-role
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVMHost
+    name: demo1
+    uid: aca83c42-1e8a-5bc2-a78c-710fcce33399
+spec:
+  forProvider:
+    manifest:
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRole
+      metadata:
+        name: crossplane-micro-vm
+      rules:
+      - apiGroups:
+        - ""
+        resources:
+        - namespaces
+        - services
+        - configmaps
+        verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+      - apiGroups:
+        - apps
+        resources:
+        - deployments
+        verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+      - apiGroups:
+        - cilium.io
+        resources:
+        - ciliumnetworkpolicies
+        verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+      - apiGroups:
+        - gateway.networking.k8s.io
+        resources:
+        - httproutes
+        verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+      - apiGroups:
+        - external-secrets.io
+        resources:
+        - externalsecrets
+        verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+      - apiGroups:
+        - generators.external-secrets.io
+        resources:
+        - passwords
+        verbs:
+        - get
+        - list
+        - watch
+        - create
+        - update
+        - patch
+        - delete
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: access-role-binding
+  labels:
+    crossplane.io/composite: demo1
+  name: demo1-access-role-binding
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVMHost
+    name: demo1
+    uid: aca83c42-1e8a-5bc2-a78c-710fcce33399
+spec:
+  forProvider:
+    manifest:
+      apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: crossplane-micro-vm
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: crossplane-micro-vm
+      subjects:
+      - kind: ServiceAccount
+        name: crossplane-micro-vm
+        namespace: crossplane-machinery
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: access-token
+  labels:
+    crossplane.io/composite: demo1
+  name: demo1-access-token
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVMHost
+    name: demo1
+    uid: aca83c42-1e8a-5bc2-a78c-710fcce33399
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        annotations:
+          kubernetes.io/service-account.name: crossplane-micro-vm
+        name: crossplane-micro-vm-token
+        namespace: crossplane-machinery
+      type: kubernetes.io/service-account-token
+  managementPolicies:
+  - Observe
+  - Create
+  - Delete
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: access-token-read
+  labels:
+    crossplane.io/composite: demo1
+  name: demo1-access-token-read
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVMHost
+    name: demo1
+    uid: aca83c42-1e8a-5bc2-a78c-710fcce33399
+spec:
+  connectionDetails:
+  - apiVersion: v1
+    fieldPath: data.token
+    kind: Secret
+    name: crossplane-micro-vm-token
+    namespace: crossplane-machinery
+    toConnectionSecretKey: token
+  - apiVersion: v1
+    fieldPath: data[ca.crt]
+    kind: Secret
+    name: crossplane-micro-vm-token
+    namespace: crossplane-machinery
+    toConnectionSecretKey: ca
+  - apiVersion: v1
+    fieldPath: subsets[0].addresses[0].ip
+    kind: Endpoints
+    name: kubernetes
+    namespace: default
+    toConnectionSecretKey: apiserverIp
+  writeConnectionSecretToRef:
+    name: demo1-access
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: check-ca
+  labels:
+    crossplane.io/composite: demo1
+  name: demo1-check-ca
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVMHost
+    name: demo1
+    uid: aca83c42-1e8a-5bc2-a78c-710fcce33399
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: cluster-trust-bundle
+        namespace: default
+  managementPolicies:
+  - Observe
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: check-cilium
+  labels:
+    crossplane.io/composite: demo1
+  name: demo1-check-cilium
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVMHost
+    name: demo1
+    uid: aca83c42-1e8a-5bc2-a78c-710fcce33399
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: cilium-config
+        namespace: kube-system
+  managementPolicies:
+  - Observe
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    celQuery: '''bpf-lb-sock-hostns-only'' in object.data && object.data[''bpf-lb-sock-hostns-only'']
+      == ''true'''
+    policy: DeriveFromCelQuery
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: check-gateway
+  labels:
+    crossplane.io/composite: demo1
+  name: demo1-check-gateway
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVMHost
+    name: demo1
+    uid: aca83c42-1e8a-5bc2-a78c-710fcce33399
+spec:
+  forProvider:
+    manifest:
+      apiVersion: gateway.networking.k8s.io/v1
+      kind: Gateway
+      metadata:
+        name: demo1-gateway
+        namespace: default
+  managementPolicies:
+  - Observe
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    celQuery: has(object.status) && has(object.status.conditions) && object.status.conditions.exists(c,
+      c.type == 'Programmed' && c.status == 'True')
+    policy: DeriveFromCelQuery
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: check-secret-store
+  labels:
+    crossplane.io/composite: demo1
+  name: demo1-check-secret-store
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVMHost
+    name: demo1
+    uid: aca83c42-1e8a-5bc2-a78c-710fcce33399
+spec:
+  forProvider:
+    manifest:
+      apiVersion: external-secrets.io/v1
+      kind: ClusterSecretStore
+      metadata:
+        name: vault-cicd
+  managementPolicies:
+  - Observe
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    celQuery: has(object.status) && has(object.status.conditions) && object.status.conditions.exists(c,
+      c.type == 'Ready' && c.status == 'True')
+    policy: DeriveFromCelQuery
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: kata
+  labels:
+    crossplane.io/composite: demo1
+  name: demo1-kata
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVMHost
+    name: demo1
+    uid: aca83c42-1e8a-5bc2-a78c-710fcce33399
+spec:
+  forProvider:
+    manifest:
+      apiVersion: kustomize.toolkit.fluxcd.io/v1
+      kind: Kustomization
+      metadata:
+        name: kata
+        namespace: flux-system
+      spec:
+        interval: 1h
+        path: ./infra/kata
+        postBuild:
+          substitute:
+            KATA_K8S_DISTRIBUTION: rke2
+        prune: true
+        retryInterval: 1m
+        sourceRef:
+          kind: GitRepository
+          name: micro-vm-host
+        timeout: 20m
+        wait: true
+  managementPolicies:
+  - Observe
+  - Create
+  - Update
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: DeriveFromObject
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: kata-source
+  labels:
+    crossplane.io/composite: demo1
+  name: demo1-kata-source
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVMHost
+    name: demo1
+    uid: aca83c42-1e8a-5bc2-a78c-710fcce33399
+spec:
+  forProvider:
+    manifest:
+      apiVersion: source.toolkit.fluxcd.io/v1
+      kind: GitRepository
+      metadata:
+        name: micro-vm-host
+        namespace: flux-system
+      spec:
+        ignore: |-
+          /*
+          !/infra/kata/
+        interval: 1h
+        ref:
+          tag: v1.292.0
+        url: https://github.com/stuttgart-things/flux.git
+  managementPolicies:
+  - Observe
+  - Create
+  - Update
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    policy: DeriveFromObject
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: kubeconfig
+  labels:
+    crossplane.io/composite: demo1
+  name: demo1-kubeconfig
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVMHost
+    name: demo1
+    uid: aca83c42-1e8a-5bc2-a78c-710fcce33399
+stringData:
+  kubeconfig: |
+    apiVersion: v1
+    kind: Config
+    current-context: demo1
+    clusters:
+      - name: demo1
+        cluster:
+          server: https://192.0.2.10:6443
+          certificate-authority-data: ZXhhbXBsZS1jYQ==
+    users:
+      - name: crossplane-micro-vm
+        user:
+          token: example-token
+    contexts:
+      - name: demo1
+        context:
+          cluster: demo1
+          user: crossplane-micro-vm
+type: Opaque
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: node-0
+  labels:
+    crossplane.io/composite: demo1
+  name: demo1-node-0
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: MicroVMHost
+    name: demo1
+    uid: aca83c42-1e8a-5bc2-a78c-710fcce33399
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Node
+      metadata:
+        labels:
+          stuttgart-things.com/kata: "true"
+        name: demo1.example.com
+  managementPolicies:
+  - Observe
+  - Update
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: demo1-kubernetes
+  readiness:
+    celQuery: has(object.metadata.labels) && 'katacontainers.io/kata-runtime' in object.metadata.labels
+      && object.metadata.labels['katacontainers.io/kata-runtime'] == 'true'
+    policy: DeriveFromCelQuery

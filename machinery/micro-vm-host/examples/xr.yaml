@@ -1,0 +1,13 @@
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: MicroVMHost
+metadata:
+  name: demo1
+  namespace: default
+spec:
+  clusterName: demo1
+  nodes:
+    - demo1.example.com
+  environmentConfig: default
+  kata:
+    distribution: rke2

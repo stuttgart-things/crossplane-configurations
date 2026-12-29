@@ -1,0 +1,12 @@
+---
+# The required fields. environmentConfig is set although it has a default:
+# `crossplane render` applies none, and the selector needs it.
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: MicroVM
+metadata:
+  name: demo
+  namespace: default
+spec:
+  clusterName: demo1
+  owner: user:default/jdoe
+  environmentConfig: default
