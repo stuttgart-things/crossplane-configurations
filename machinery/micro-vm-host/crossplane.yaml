@@ -1,0 +1,37 @@
+---
+apiVersion: meta.pkg.crossplane.io/v1
+kind: Configuration
+metadata:
+  name: micro-vm-host
+  annotations:
+    meta.crossplane.io/version: v0.1.0
+    meta.crossplane.io/maintainer: patrick.hermann@sva.de
+    meta.crossplane.io/source: github.com/stuttgart-things/crossplane-configurations
+    meta.crossplane.io/license: Apache-2.0
+    meta.crossplane.io/description: |
+      Prepares an existing cluster for ordered micro-VMs, from a namespaced
+      `MicroVMHost` XR: installs Kata Containers, creates the narrow access the
+      micro-vm Configuration works with, and reports what the cluster lacks.
+    meta.crossplane.io/readme: |
+      # micro-vm-host
+
+      One `MicroVMHost` per cluster that runs `MicroVM` orders. It labels the
+      nodes and installs Kata through Flux, creates a ServiceAccount that may
+      write in `microvm-*` namespaces only, and hands its kubeconfig to a
+      ClusterProviderConfig. Cilium's setting for Kata, the Gateway and the
+      ClusterSecretStore are checked, not installed. Kata stays when the XR is
+      deleted.
+spec:
+  crossplane:
+    version: ">=v2.1.3"
+  dependsOn:
+    - provider: xpkg.crossplane.io/crossplane-contrib/provider-kubernetes
+      version: ">=v1.2.0,<v2.0.0"
+    - function: xpkg.crossplane.io/crossplane-contrib/function-environment-configs
+      version: ">=v0.7.0,<v0.8.0"
+    - function: xpkg.crossplane.io/crossplane-contrib/function-kcl
+      version: ">=v0.12.0,<v0.13.0"
+    - function: xpkg.crossplane.io/crossplane-contrib/function-go-templating
+      version: ">=v0.12.1,<v0.13.0"
+    - function: xpkg.crossplane.io/crossplane-contrib/function-auto-ready
+      version: ">=v0.6.5,<v0.7.0"

@@ -1,0 +1,50 @@
+# Upgrade from v0.10.0, new Secret not written yet: the old one stays in use. No real token.
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: production-reviewer-secret
+  namespace: crossplane-system
+  annotations:
+    crossplane.io/composition-resource-name: production-reviewer-secret
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: production-reviewer
+        namespace: default
+      type: Opaque
+      data:
+        token: ZXhhbXBsZQ==
+        ca.crt: ZXhhbXBsZQ==
+status:
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: config.stuttgart-things.com/v1alpha1
+kind: VaultK8sAuth
+metadata:
+  name: production-vault-auth
+  namespace: crossplane-system
+  annotations:
+    crossplane.io/composition-resource-name: production-vault-auth
+spec:
+  k8sAuths:
+  - name: certmanager
+    backendConfig:
+      secretName: production-reviewer # pragma: allowlist secret
+      secretNamespace: default # pragma: allowlist secret
+status:
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess

@@ -1,0 +1,20 @@
+---
+# micro-vm's EnvironmentConfig, only the fields read here. In use there is one
+# object for both, see ../../micro-vm/examples/environmentconfig.yaml.
+apiVersion: apiextensions.crossplane.io/v1beta1
+kind: EnvironmentConfig
+metadata:
+  name: micro-vm-default
+  labels:
+    micro-vm.resources.stuttgart-things.com/environment: default
+data:
+  # The ClusterProviderConfig of the orders, created here. Not the default
+  # {cluster}-kubernetes: that one has admin rights on clusters built with
+  # remote-cluster.
+  providerConfigName: "{cluster}-micro-vm"
+  # Left out: <clusterName>-gateway in `default`.
+  # gateway: {name: demo1-gateway, namespace: default}
+  vault:
+    secretStore: vault-cicd # pragma: allowlist secret
+  caConfigMap:
+    name: cluster-trust-bundle

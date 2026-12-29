@@ -64,6 +64,7 @@ spec:
                   - GithubRunnerSet
                   - HarvesterVM
                   - ManagedNamespace
+                  - MicroVM
                   - NativeProxmoxVM
                   - NativeVsphereVM
                   - PackerBuild

@@ -1,0 +1,104 @@
+---
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: microvms.resources.stuttgart-things.com
+spec:
+  group: resources.stuttgart-things.com
+  scope: Namespaced
+  defaultCompositeDeletePolicy: Foreground
+  names:
+    kind: MicroVM
+    plural: microvms
+    singular: microvm
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      additionalPrinterColumns:
+        - name: Size
+          type: string
+          jsonPath: .spec.size
+        - name: Cluster
+          type: string
+          jsonPath: .spec.clusterName
+        - name: URL
+          type: string
+          jsonPath: .status.url
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required:
+                - clusterName
+                - owner
+              properties:
+                size:
+                  type: string
+                  enum:
+                    - S
+                    - M
+                  default: S
+                  description: "S: 2 CPU, 4Gi memory, 20Gi disk. M: 4 CPU, 8Gi memory, 40Gi disk."
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: size is immutable, the disk would be lost
+                allowedHosts:
+                  type: array
+                  maxItems: 20
+                  x-kubernetes-list-type: set
+                  description: >-
+                    Host names the micro-VM may reach on port 443, on top of the
+                    EnvironmentConfig's baseHosts. Exact names, no wildcards. A
+                    change applies to the running micro-VM without a restart.
+                  items:
+                    type: string
+                    maxLength: 253
+                    pattern: "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z][a-z0-9-]*[a-z0-9]$"
+                owner:
+                  type: string
+                  pattern: "^user:default/[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+                  description: >-
+                    Backstage ref of the one user who may log in. The name must be
+                    the user's preferred_username in ZITADEL.
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: owner is immutable
+                clusterName:
+                  type: string
+                  minLength: 1
+                  description: >-
+                    Cluster the micro-VM runs on, through the provider-kubernetes
+                    ClusterProviderConfig {clusterName}-kubernetes.
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: clusterName is immutable
+                runtimeClassName:
+                  type: string
+                  minLength: 1
+                  default: kata
+                  description: Kata RuntimeClass on that cluster.
+                environmentConfig:
+                  type: string
+                  default: default
+                  description: >-
+                    Selects the EnvironmentConfig with the lab's values, by label
+                    micro-vm.resources.stuttgart-things.com/environment.
+            status:
+              type: object
+              properties:
+                ready:
+                  type: boolean
+                url:
+                  type: string
+                  description: VS Code in the browser.
+                allowedHosts:
+                  type: array
+                  description: Every host open right now, the lab's baseHosts included.
+                  items:
+                    type: string
+                message:
+                  type: string
+                  description: Why the micro-VM does not start, as its Deployment reports it.

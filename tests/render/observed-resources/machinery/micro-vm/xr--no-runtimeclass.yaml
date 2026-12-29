@@ -1,0 +1,94 @@
+# The cluster has no such RuntimeClass: the Deployment says so, and so does status.message.
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: image-build-vm-policy
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: vm-policy
+spec:
+  forProvider:
+    manifest:
+      apiVersion: cilium.io/v2
+      kind: CiliumNetworkPolicy
+      metadata: &id001
+        name: vscode
+        namespace: microvm-image-build
+status:
+  atProvider:
+    manifest:
+      apiVersion: cilium.io/v2
+      kind: CiliumNetworkPolicy
+      metadata: *id001
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: image-build-proxy-policy
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: proxy-policy
+spec:
+  forProvider:
+    manifest:
+      apiVersion: cilium.io/v2
+      kind: CiliumNetworkPolicy
+      metadata: &id001
+        name: oauth2-proxy
+        namespace: microvm-image-build
+status:
+  atProvider:
+    manifest:
+      apiVersion: cilium.io/v2
+      kind: CiliumNetworkPolicy
+      metadata: *id001
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: image-build-vm
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: vm
+spec:
+  forProvider:
+    manifest:
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: &id001
+        name: vscode
+        namespace: microvm-image-build
+status:
+  atProvider:
+    manifest:
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: *id001
+      status:
+        conditions:
+        - type: ReplicaFailure
+          status: 'True'
+          reason: FailedCreate
+          message: 'pods "vscode-1" is forbidden: pod rejected: RuntimeClass "kata-qemu"
+            not found'
+  conditions:
+  - type: Ready
+    status: 'False'
+    reason: Creating
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
