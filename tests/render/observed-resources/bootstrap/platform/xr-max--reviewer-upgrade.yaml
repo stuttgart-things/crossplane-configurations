@@ -38,8 +38,8 @@ spec:
   k8sAuths:
   - name: certmanager
     backendConfig:
-      secretName: production-reviewer
-      secretNamespace: default
+      secretName: production-reviewer # pragma: allowlist secret
+      secretNamespace: default # pragma: allowlist secret
 status:
   conditions:
   - type: Ready
