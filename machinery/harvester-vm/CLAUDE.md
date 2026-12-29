@@ -107,6 +107,14 @@ protect against deleting the whole `harvester-vm` package/XRD (that cascade is
 avoided by NOT explicitly installing harvester-vm alongside virtual-machine's
 `dependsOn`; see virtual-machine's CLAUDE.md).
 
+## Backup label and extra disks (v0.2.3, #615)
+- `stuttgart-things.com/backup` goes on the VM's `metadata.labels` and, through
+  `VolumeClaim.spec.labels`, on the root PVC. **Never on `spec.template`**: that
+  latches `RestartRequired` on every running VM. The PVC label sits in the P&T
+  base, so the `spec.volume.labels` patch needs `toFieldPath: MergeObjects`.
+- `vm.extraDisks` references existing PVCs and composes nothing for them, so
+  deleting the XR cannot delete the data.
+
 ## VM IP surfacing (`status.share.ip`)
 The IP lives on the **VMI**, not the VM, at `status.interfaces[].ipAddress`,
 and is only populated by the **in-guest QEMU guest agent**. So:

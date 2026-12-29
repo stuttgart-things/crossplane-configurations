@@ -101,6 +101,53 @@ spec:
                     e.g. for a static DHCP lease. When omitted, the generated
                     one is kept. Set it when the XR takes over an existing VM.
                     Needs harvester-vm >= v0.2.1; older versions drop it.
+                extraDisks:
+                  type: array
+                  maxItems: 16
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys:
+                    - name
+                  description: |
+                    harvester only: further disks, each an EXISTING PVC in the VM's
+                    namespace, e.g. an old disk restored from a backup. Handed to
+                    `HarvesterVM.spec.vm.extraDisks` unchanged; ignored for
+                    vsphere/proxmox. The PVC is only attached, never created or
+                    deleted. Needs harvester-vm >= v0.2.3; older versions drop it.
+                  items:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                        maxLength: 63
+                        pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+                        description: Disk name inside the VM (unique per VM).
+                        x-kubernetes-validations:
+                          - rule: "!(self in ['rootdisk', 'cloudinitdisk'])"
+                            message: "rootdisk and cloudinitdisk are taken by the VM's own disks"
+                      pvcName:
+                        type: string
+                        minLength: 1
+                        description: Name of the existing PersistentVolumeClaim.
+                      bus:
+                        type: string
+                        description: Disk bus the guest sees.
+                        default: scsi
+                        enum:
+                          - scsi
+                          - virtio
+                          - sata
+                    required:
+                      - name
+                      - pvcName
+                backup:
+                  type: object
+                  description: |
+                    harvester only: whether the backup policy picks up this VM
+                    (label `stuttgart-things.com/backup`). On when omitted.
+                    Needs harvester-vm >= v0.2.3; older versions set no label.
+                  properties:
+                    enabled:
+                      type: boolean
                 hostDevices:
                   type: array
                   description: |

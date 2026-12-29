@@ -34,6 +34,8 @@ The Composition pipeline:
 | `count` | XR | `"1"` | Number of VMs (vsphere/proxmox only; `harvester` is always a single VM) |
 | `ansible` | XR | `true` | Run base-OS Ansible provisioning after VM creation. **Only works on a golden `sthings-*` image** (see the note below) — the Ansible runner authenticates over SSH with the `sthings` user + password from the `ansible-credentials` Secret, which only the golden images bake in. On a vanilla image (`ubuntu24`/`rocky9-dev`) the run fails with `Permission denied (publickey)`. Set `ansible: false` for vanilla images. |
 | `macAddress` | XR | the VM's current MAC | `harvester` only: fixed MAC, e.g. for a static DHCP lease. Set it when the XR takes over an existing VM (harvester-vm ≥ v0.2.1). |
+| `extraDisks` | XR | - | `harvester` only: existing PVCs as further disks `[{name, pvcName, bus}]`, handed to `HarvesterVM.spec.vm.extraDisks` (harvester-vm ≥ v0.2.3). See harvester-vm's README, *Additional disks*. |
+| `backup.enabled` | XR | on | `harvester` only: `false` sets the label `stuttgart-things.com/backup` to `"false"`, so the backup policy skips the VM (harvester-vm ≥ v0.2.3). |
 | `hostDevices` | XR | - | `harvester` only: PCI passthrough `[{name, deviceName}]`, e.g. a GPU, handed to `HarvesterVM.spec.vm.hostDevices` (harvester-vm ≥ v0.1.14). `deviceName` is the PCIDevice's `.status.resourceName`; see harvester-vm's README, *PCI passthrough*. |
 | `providerRef.name` | XR | `default` | OpenTofu provider config name (vsphere/proxmox; `harvester` uses the sub-block's `providerConfigRef`) |
 | `providerRef.kind` | XR | `ClusterProviderConfig` | `ProviderConfig` or `ClusterProviderConfig` |

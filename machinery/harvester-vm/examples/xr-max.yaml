@@ -78,11 +78,19 @@ spec:
         networkName: default/vms
         # Fixed MAC, e.g. for a static DHCP lease. Omitted: the generated one is kept.
         macAddress: "02:00:00:00:00:01"
+    # Existing PVC in the VM's namespace, attached as a second disk.
+    extraDisks:
+      - name: olddata
+        pvcName: harvester-vm-max-olddata
+        bus: scsi
     # PCI passthrough, e.g. a GPU. deviceName = the PCIDevice's
     # .status.resourceName once passthrough is enabled in Harvester.
     hostDevices:
       - name: gpu0
         deviceName: nvidia.com/GB206_GEFORCE_RTX_5060_TI
+  # Label stuttgart-things.com/backup on the VM and its root disk PVC.
+  backup:
+    enabled: true
   # Optional base-OS provisioning. Emits an AnsibleRun (Tekton PipelineRun)
   # once the VM is Running and its IP is on status.share.ip; the inventory
   # auto-populates with that IP. Requires the ansible-run Configuration and

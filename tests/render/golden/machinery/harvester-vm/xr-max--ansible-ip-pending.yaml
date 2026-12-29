@@ -192,6 +192,7 @@ spec:
           description: harvester-vm-max complete VM setup
         labels:
           os: linux
+          stuttgart-things.com/backup: "true"
         name: harvester-vm-max
         namespace: vms
       spec:
@@ -217,6 +218,9 @@ spec:
                 - disk:
                     bus: virtio
                   name: cloudinitdisk
+                - disk:
+                    bus: scsi
+                  name: olddata
                 hostDevices:
                 - deviceName: nvidia.com/GB206_GEFORCE_RTX_5060_TI
                   name: gpu0
@@ -254,6 +258,9 @@ spec:
                 secretRef:
                   name: harvester-vm-max-cloud-init
               name: cloudinitdisk
+            - name: olddata
+              persistentVolumeClaim:
+                claimName: harvester-vm-max-olddata
   managementPolicies:
   - '*'
   providerConfigRef:
@@ -321,6 +328,7 @@ spec:
     harvesterhci.io/imageId: default/image-ubuntu
   labels:
     app: harvester-vm-max
+    stuttgart-things.com/backup: "true"
   namespace: vms
   providerConfigRef: default
   pvcName: harvester-vm-max-disk-0

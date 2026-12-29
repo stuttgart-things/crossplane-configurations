@@ -1,0 +1,4 @@
+# #615: handed to the HarvesterVM.
+spec:
+  backup:
+    enabled: false

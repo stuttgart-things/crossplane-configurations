@@ -66,6 +66,11 @@ spec:
             _ansibleEnabled = False if _spec?.ansible == False else True
             # harvester only: PCI devices for HarvesterVM.spec.vm.hostDevices.
             _hostDevices = _spec?.hostDevices or []
+            # harvester only: existing PVCs for HarvesterVM.spec.vm.extraDisks.
+            _extraDisks = _spec?.extraDisks or []
+            # harvester only. Handed through only when switched off: harvester-vm
+            # defaults to true, and existing HarvesterVMs keep their spec.
+            _backupOff = _spec?.backup?.enabled == False
 
             # --- T-shirt size map (inline; not environment-specific) ---
             _sizes = {
@@ -296,7 +301,12 @@ spec:
                         # PCI passthrough (e.g. a GPU), passed through as-is.
                         if _hostDevices:
                             hostDevices = _hostDevices
+                        # Existing PVCs as further disks, passed through as-is.
+                        if _extraDisks:
+                            extraDisks = _extraDisks
                     }
+                    if _backupOff:
+                        backup = {enabled = False}
                     ansible = _ansibleSpec
                 }
             }

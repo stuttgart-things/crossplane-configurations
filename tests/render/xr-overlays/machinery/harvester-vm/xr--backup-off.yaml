@@ -1,0 +1,4 @@
+# #615: label "false" on the VM and its root disk PVC.
+spec:
+  backup:
+    enabled: false
