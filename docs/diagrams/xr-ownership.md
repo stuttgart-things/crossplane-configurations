@@ -117,7 +117,7 @@ Entry points (nothing in this repo depends on them): `cluster`, `micro-vm`, `pac
 | bootstrap | [flux-init](../../bootstrap/flux-init/) | `FluxInit` | `config.stuttgart-things.com` | Namespaced | v0.3.0 | — |
 | bootstrap | [ip-reservation](../../bootstrap/ip-reservation/) | `XIPReservation` | `resources.stuttgart-things.com` | Namespaced | v0.1.0 | — |
 | bootstrap | [management-plane](../../bootstrap/management-plane/) | `ManagementPlane` | `config.stuttgart-things.com` | Namespaced | v0.4.3 | — |
-| bootstrap | [platform](../../bootstrap/platform/) | `Platform` | `config.stuttgart-things.com` | Namespaced | v0.10.0 | `cni`, `flux-apps`, `flux-init`, `ip-reservation`, `vault-auth`, `vault-k8s-auth`, `vault-pki-secrets` |
+| bootstrap | [platform](../../bootstrap/platform/) | `Platform` | `config.stuttgart-things.com` | Namespaced | v0.10.1 | `cni`, `flux-apps`, `flux-init`, `ip-reservation`, `vault-auth`, `vault-k8s-auth`, `vault-pki-secrets` |
 | bootstrap | [remote-cluster](../../bootstrap/remote-cluster/) | `ClusterAccess` | `config.stuttgart-things.com` | Namespaced | v0.1.1 | — |
 | bootstrap | [vault-auth](../../bootstrap/vault-auth/) | `VaultK8sAuth` | `config.stuttgart-things.com` | Namespaced | v0.4.0 | — |
 | bootstrap | [vault-config](../../bootstrap/vault-config/) | `VaultConfig` | `config.stuttgart-things.com` | Namespaced | v0.1.0 | — |
@@ -169,7 +169,7 @@ diagrams can see.
 | `flux-init` | environment-configs → kcl → auto-ready | `oci://ghcr.io/stuttgart-things/xplane-flux-init?tag=0.3.0` |
 | `ip-reservation` | kcl → auto-ready | `oci://ghcr.io/stuttgart-things/xplane-ip-reservation?tag=0.1.0` |
 | `management-plane` | kcl → auto-ready | `oci://ghcr.io/stuttgart-things/xplane-management-plane?tag=0.9.0` |
-| `platform` | kcl → auto-ready | `oci://ghcr.io/stuttgart-things/xplane-platform?tag=0.27.0` |
+| `platform` | kcl → auto-ready | `oci://ghcr.io/stuttgart-things/xplane-platform?tag=0.28.0` |
 | `remote-cluster` | kcl → kcl → auto-ready | inline |
 | `vault-auth` | kcl → auto-ready | `oci://ghcr.io/stuttgart-things/xplane-vault-auth?tag=0.9.0` |
 | `vault-config` | kcl → auto-ready | `oci://ghcr.io/stuttgart-things/xplane-vault-config?tag=0.5.0` |

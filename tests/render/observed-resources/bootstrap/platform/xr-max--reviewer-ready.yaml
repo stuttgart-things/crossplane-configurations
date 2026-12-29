@@ -1,0 +1,24 @@
+# The new reviewer Secret is written: the auths use it, no old Object.
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: production-reviewer-read
+  namespace: crossplane-system
+  annotations:
+    crossplane.io/composition-resource-name: production-reviewer-read
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: vault-auth-reviewer
+        namespace: kube-system
+status:
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
