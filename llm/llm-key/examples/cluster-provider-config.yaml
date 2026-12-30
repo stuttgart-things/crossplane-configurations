@@ -1,0 +1,17 @@
+---
+# Precondition of the management cluster, once per LiteLLM.
+#
+# The Secret holds the whole Authorization header, "Bearer sk-...": the key of
+# the LiteLLM user that may only manage its own keys, NOT the master key. How to
+# create both: README, "Cluster preconditions".
+apiVersion: http.m.crossplane.io/v1alpha2
+kind: ClusterProviderConfig
+metadata:
+  name: litellm
+spec:
+  credentials:
+    source: Secret
+    secretRef:
+      namespace: crossplane-system
+      name: litellm-key-manager
+      key: authorization

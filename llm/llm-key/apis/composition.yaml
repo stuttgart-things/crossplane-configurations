@@ -1,0 +1,247 @@
+---
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: llm-key
+  labels:
+    crossplane.io/xrd: llmkeys.llm.stuttgart-things.com
+spec:
+  compositeTypeRef:
+    apiVersion: llm.stuttgart-things.com/v1alpha1
+    kind: LLMKey
+  mode: Pipeline
+  pipeline:
+    - step: render
+      functionRef:
+        name: function-go-templating
+      input:
+        apiVersion: gotemplating.fn.crossplane.io/v1beta1
+        kind: GoTemplate
+        source: Inline
+        inline:
+          template: | # pragma: allowlist secret
+            {{- $xr := .observed.composite.resource }}
+            {{- $spec := $xr.spec }}
+            {{- $name := $xr.metadata.name }}
+            {{- $ns := $xr.metadata.namespace }}
+            {{- $observed := .observed.resources | default dict }}
+            {{- /* `crossplane render` applies no XRD defaults (CLAUDE.md gotcha 5),
+                   so every default below restates the XRD's. */}}
+            {{- $type := $spec.type | default "app" }}
+            {{- $url := $spec.gateway.url }}
+            {{- $httpPc := $spec.gateway.providerConfigRef | default "litellm" }}
+            {{- $duration := $spec.budgetDuration | default "30d" }}
+            {{- $rpm := int ($spec.rpmLimit | default 60) }}
+            {{- $rotation := toString (int ($spec.rotation | default 0)) }}
+            {{- $vault := $spec.vault | default dict }}
+            {{- $mount := $vault.mount | default "llm-keys" }}
+            {{- $vaultPc := $vault.providerConfigRef | default "vault-cluster-secrets" }}
+            {{- $models := $spec.models | sortAlpha }}
+
+            {{- /* user:default/<name> -> users/<name>, group:default/<team> -> groups/<team> */}}
+            {{- $ownerPath := printf "%ss/%s" (index (splitList ":" $spec.owner) 0) (index (splitList "/" $spec.owner) 1) }}
+            {{- $entry := printf "%s/%s" $ownerPath $name }}
+            {{- $secretName := printf "%s-llm-key" $name }}
+            {{- $field := "OPENAI_API_KEY" }}
+            ---
+            # The own key Secret. Also an observed resource; read here as well so
+            # an offline render can be handed one as a fixture, otherwise every
+            # render generates another key and no golden is stable.
+            apiVersion: meta.gotemplating.fn.crossplane.io/v1alpha1
+            kind: ExtraResources
+            requirements:
+              own-key:
+                apiVersion: v1
+                kind: Secret
+                matchName: {{ $secretName }}
+                namespace: {{ $ns }}
+            {{- if .extraResources }}
+
+            {{- /* --- the key ----------------------------------------------------
+                   Generated here, not by LiteLLM: LiteLLM shows a key only once,
+                   so a failed write afterwards would lose it. LiteLLM accepts a
+                   given value (`key` of /key/generate) and is told it last. */}}
+            {{- $stored := dict }}
+            {{- with index $observed "key" }}{{ $stored = .resource }}{{ end }}
+            {{- if not $stored }}
+            {{-   with index .extraResources "own-key" }}{{ with .items }}{{ $stored = (index . 0).resource }}{{ end }}{{ end }}
+            {{- end }}
+            {{- $key := "" }}
+            {{- $storedB64 := dig "data" $field "" $stored }}
+            {{- $storedRotation := dig "metadata" "annotations" "llm.stuttgart-things.com/rotation" "" $stored }}
+            {{- if and $storedB64 (eq $storedRotation $rotation) }}{{ $key = b64dec $storedB64 }}{{ end }}
+            {{- $persisted := ne $key "" }}
+            {{- if not $persisted }}{{ $key = printf "sk-%s" (randAlphaNum 48) }}{{ end }}
+            {{- /* What LiteLLM itself stores and calls the token. The key has 285
+                   bits of entropy, so its hash may be shown. */}}
+            {{- $hash := sha256sum $key }}
+            {{- $id := trunc 8 $hash }}
+            {{- $alias := printf "%s/%s" $entry $id }}
+            ---
+            apiVersion: v1
+            kind: Secret
+            metadata:
+              name: {{ $secretName }}
+              namespace: {{ $ns }}
+              annotations:
+                {{ setResourceNameAnnotation "key" }}
+                gotemplating.fn.crossplane.io/ready: "True"
+                llm.stuttgart-things.com/rotation: {{ $rotation | quote }}
+              labels:
+                app.kubernetes.io/managed-by: crossplane
+            type: Opaque
+            data:
+              {{ $field }}: {{ b64enc $key }}
+            ---
+            # --- Vault: where the owner reads it ------------------------------
+            apiVersion: vault.stuttgart-things.com/v1alpha1
+            kind: VaultSecretSet
+            metadata:
+              name: {{ $name }}-llm-key
+              namespace: {{ $ns }}
+              annotations:
+                {{ setResourceNameAnnotation "vault" }}
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: {{ $vaultPc }}
+              mount:
+                path: {{ $mount }}
+                type: kv-v2
+                create: false
+              keepOnDelete: false
+              secrets:
+                - path: {{ $entry }}
+                  deleteAllVersions: true
+                  data:
+                    - key: {{ $field }}
+                      secretKeyRef:
+                        name: {{ $secretName }}
+                        key: {{ $field }}
+                    - key: OPENAI_BASE_URL
+                      value: {{ printf "%s/v1" $url | quote }}
+                    - key: MODELS
+                      value: {{ join "," $models | quote }}
+                    # Changes with the key, so a rotation reaches Vault at once
+                    # instead of with the next poll.
+                    - key: KEY_ALIAS
+                      value: {{ $alias | quote }}
+
+            {{- /* --- LiteLLM ----------------------------------------------------
+                   One Request per key value: a rotation composes another one, and
+                   Crossplane deletes the old one together with its key.
+                   Composed only
+                    - once the Secret is stored: provider-http reads the key there
+                    - once Vault took it: no usable key that nobody can read.
+                   Never withdrawn because Vault is down later: that would delete
+                   the key. */}}
+            {{- $reqKey := printf "litellm-%s" $id }}
+            {{- $reqName := printf "%s-%s" $name $id }}
+            {{- $req := dict }}
+            {{- with index $observed $reqKey }}{{ $req = .resource }}{{ end }}
+            {{- $vaultReady := false }}
+            {{- with index $observed "vault" }}
+            {{-   range (dig "status" "conditions" list .resource) }}{{ if and (eq .type "Ready") (eq .status "True") }}{{ $vaultReady = true }}{{ end }}{{ end }}
+            {{- end }}
+
+            {{- /* Registered = LiteLLM lists this very key (or just changed it:
+                   status.response is always the last answer). The Request's own
+                   Ready is also True after an error answer. While the gateway is
+                   down, a key registered before keeps its Ready. */}}
+            {{- $registered := false }}
+            {{- $message := "" }}
+            {{- $code := int (dig "status" "response" "statusCode" 0 $req) }}
+            {{- $body := dig "status" "response" "body" "" $req }}
+            {{- $updated := hasSuffix "/key/update" (dig "status" "requestDetails" "url" "" $req) }}
+            {{- if and (eq $code 200) (or $updated (contains (printf "\"token\":\"%s\"" $hash) ($body | replace " " ""))) }}{{ $registered = true }}
+            {{- else if $code }}
+            {{-   $message = printf "LiteLLM answered %d: %s" $code ($body | replace "\n" " " | trunc 300) }}
+            {{-   if ge $code 500 }}
+            {{-     range (dig "status" "conditions" list $req) }}{{ if and (eq .type "Ready") (eq .status "True") }}{{ $registered = true }}{{ end }}{{ end }}
+            {{-   end }}
+            {{- end }}
+            {{- if and $code (eq $code 200) (not $registered) }}{{ $message = "LiteLLM does not list the key yet" }}{{ end }}
+            {{- if and (not $req) (not $vaultReady) }}{{ $message = "waiting for Vault, the key is not registered in LiteLLM yet" }}{{ end }}
+
+            {{- if and $persisted (or $vaultReady $req) }}
+            {{- $placeholder := printf "{{%s:%s:%s}}" $secretName $ns $field }}
+            {{- $metadata := dict "owner" $spec.owner "order" (printf "%s/%s" $ns $name) "type" $type "managed_by" "crossplane" }}
+            {{- /* key_type llm_api: without it the key could create further keys
+                   without a limit, as it belongs to the user that manages keys. */}}
+            {{- $create := dict "key" $placeholder "key_alias" $alias "key_type" "llm_api" "models" $models "max_budget" $spec.maxBudget "budget_duration" $duration "rpm_limit" $rpm "metadata" $metadata }}
+            {{- $update := dict "key" $hash "models" $models "rpm_limit" $rpm "metadata" $metadata }}
+            ---
+            apiVersion: http.m.crossplane.io/v1alpha2
+            kind: Request
+            metadata:
+              name: {{ $reqName }}
+              namespace: {{ $ns }}
+              annotations:
+                {{ setResourceNameAnnotation $reqKey }}
+                gotemplating.fn.crossplane.io/ready: {{ ternary "True" "False" $registered | quote }}
+            spec:
+              providerConfigRef:
+                kind: ClusterProviderConfig
+                name: {{ $httpPc }}
+              forProvider:
+                waitTimeout: 30s
+                headers:
+                  Content-Type: ["application/json"]
+                payload:
+                  baseUrl: {{ $url }}
+                mappings:
+                  - action: CREATE
+                    method: POST
+                    url: (.payload.baseUrl + "/key/generate")
+                    body: {{ toJson $create | quote }}
+                  # By alias: an unknown one is an empty list, not an error.
+                  - action: OBSERVE
+                    method: GET
+                    url: (.payload.baseUrl + "/key/list?return_full_object=true&key_alias={{ urlquery $alias }}")
+                  - action: UPDATE
+                    method: POST
+                    url: (.payload.baseUrl + "/key/update")
+                    body: {{ toJson $update | quote }}
+                  - action: REMOVE
+                    method: POST
+                    url: (.payload.baseUrl + "/key/delete")
+                    body: {{ dict "key_aliases" (list $alias) | toJson | quote }}
+                isRemovedCheck:
+                  type: CUSTOM
+                  logic: .response.statusCode == 200 and .response.body.total_count == 0
+                expectedResponseCheck:
+                  type: CUSTOM
+                  logic: >-
+                    .response.statusCode == 200
+                    and .response.body.keys[0].token == {{ $hash | quote }}
+                    and (.response.body.keys[0].models | sort) == {{ toJson $models }}
+                    and .response.body.keys[0].rpm_limit == {{ $rpm }}
+                # LiteLLM repeats the key in its answer to CREATE. provider-http
+                # replaces it by a placeholder in status.response only if it may
+                # store it in a Secret, so it gets one of its own, removed with
+                # the Request. NOT the Secret above: provider-http drops every
+                # label and annotation it does not know, Crossplane's included.
+                # `preserve`: the other answers have no .key.
+                secretInjectionConfigs:
+                  - secretRef:
+                      name: {{ $reqName }}-response
+                      namespace: {{ $ns }}
+                    setOwnerReference: true
+                    keyMappings:
+                      - secretKey: {{ $field }}
+                        responseJQ: .body.key
+                        missingFieldStrategy: preserve
+            {{- end }}
+            ---
+            apiVersion: {{ $xr.apiVersion }}
+            kind: {{ $xr.kind }}
+            status:
+              vaultPath: {{ printf "%s/%s" $mount $entry | quote }}
+              baseUrl: {{ printf "%s/v1" $url | quote }}
+              keyAlias: {{ $alias | quote }}
+              message: {{ $message | quote }}
+            {{- end }}
+
+    - step: automatically-detect-ready-composed-resources
+      functionRef:
+        name: function-auto-ready

@@ -1,0 +1,96 @@
+---
+apiVersion: llm.stuttgart-things.com/v1alpha1
+kind: LLMKey
+metadata:
+  name: snack-voting
+  namespace: default
+spec:
+  crossplane:
+    resourceRefs:
+    - apiVersion: v1
+      kind: Secret
+      name: snack-voting-llm-key
+    - apiVersion: vault.stuttgart-things.com/v1alpha1
+      kind: VaultSecretSet
+      name: snack-voting-llm-key
+status:
+  baseUrl: https://llm.example.com/v1
+  conditions:
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: WatchCircuitClosed
+    status: "True"
+    type: Responsive
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: ReconcileSuccess
+    status: "True"
+    type: Synced
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    message: 'Unready resources: vault'
+    reason: Creating
+    status: "False"
+    type: Ready
+  keyAlias: users/jdoe/snack-voting/bf2b742f
+  message: waiting for Vault, the key is not registered in LiteLLM yet
+  vaultPath: llm-keys/users/jdoe/snack-voting
+---
+apiVersion: v1
+data:
+  OPENAI_API_KEY: c2stZXhhbXBsZS1ub3QtYS1yZWFsLWtleQ==
+kind: Secret
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: key
+    llm.stuttgart-things.com/rotation: "0"
+  labels:
+    app.kubernetes.io/managed-by: crossplane
+    crossplane.io/composite: snack-voting
+  name: snack-voting-llm-key
+  namespace: default
+  ownerReferences:
+  - apiVersion: llm.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: LLMKey
+    name: snack-voting
+    uid: 2138358d-64ac-517b-84b1-e8f7999cff07
+type: Opaque
+---
+apiVersion: vault.stuttgart-things.com/v1alpha1
+kind: VaultSecretSet
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: vault
+  labels:
+    crossplane.io/composite: snack-voting
+  name: snack-voting-llm-key
+  namespace: default
+  ownerReferences:
+  - apiVersion: llm.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: LLMKey
+    name: snack-voting
+    uid: 2138358d-64ac-517b-84b1-e8f7999cff07
+spec:
+  keepOnDelete: false
+  mount:
+    create: false
+    path: llm-keys
+    type: kv-v2
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: vault-cluster-secrets
+  secrets:
+  - data:
+    - key: OPENAI_API_KEY
+      secretKeyRef:
+        key: OPENAI_API_KEY
+        name: snack-voting-llm-key
+    - key: OPENAI_BASE_URL
+      value: https://llm.example.com/v1
+    - key: MODELS
+      value: chat-quality,embed-default
+    - key: KEY_ALIAS
+      value: users/jdoe/snack-voting/bf2b742f
+    deleteAllVersions: true
+    path: users/jdoe/snack-voting

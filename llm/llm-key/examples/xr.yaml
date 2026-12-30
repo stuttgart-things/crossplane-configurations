@@ -1,0 +1,17 @@
+---
+apiVersion: llm.stuttgart-things.com/v1alpha1
+kind: LLMKey
+metadata:
+  name: snack-voting
+  namespace: default
+spec:
+  owner: user:default/jdoe
+  type: app
+  gateway:
+    url: https://llm.example.com
+  models:
+    - chat-quality
+    - embed-default
+  maxBudget: 5
+  budgetDuration: 30d
+  rpmLimit: 60

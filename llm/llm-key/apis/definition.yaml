@@ -1,0 +1,129 @@
+---
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: llmkeys.llm.stuttgart-things.com
+spec:
+  group: llm.stuttgart-things.com
+  scope: Namespaced
+  defaultCompositeDeletePolicy: Foreground
+  names:
+    kind: LLMKey
+    plural: llmkeys
+    singular: llmkey
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      additionalPrinterColumns:
+        - name: Owner
+          type: string
+          jsonPath: .spec.owner
+        - name: Type
+          type: string
+          jsonPath: .spec.type
+        - name: Vault
+          type: string
+          jsonPath: .status.vaultPath
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required:
+                - owner
+                - gateway
+                - models
+                - maxBudget
+              properties:
+                owner:
+                  type: string
+                  pattern: "^(user|group):default/[a-zA-Z0-9][a-zA-Z0-9._-]*$"
+                  description: >-
+                    Backstage ref of the owner. The key is written to
+                    users/<name>/ or groups/<team>/ in Vault.
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: owner is immutable
+                type:
+                  type: string
+                  enum:
+                    - app
+                    - sandbox
+                  default: app
+                  description: >-
+                    What the key is for: an app, or one Docker Sandbox. Only
+                    recorded on the key; the limits are the fields below.
+                gateway:
+                  type: object
+                  required:
+                    - url
+                  properties:
+                    url:
+                      type: string
+                      pattern: "^https?://[^/]+$"
+                      description: Base URL of LiteLLM, without /v1 and without a trailing slash.
+                    providerConfigRef:
+                      type: string
+                      default: litellm
+                      description: provider-http ClusterProviderConfig with the key that manages keys.
+                models:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  x-kubernetes-list-type: set
+                  description: Model aliases the key may use.
+                  items:
+                    type: string
+                    minLength: 1
+                maxBudget:
+                  type: number
+                  exclusiveMinimum: true
+                  minimum: 0
+                  description: >-
+                    US dollars per budgetDuration. A change takes effect with the
+                    next rotation: LiteLLM lets only admins change a budget.
+                budgetDuration:
+                  type: string
+                  default: 30d
+                  pattern: "^[1-9][0-9]*d$"
+                  description: After this time the spend starts at 0 again. Changes like maxBudget.
+                rpmLimit:
+                  type: integer
+                  minimum: 1
+                  default: 60
+                  description: Requests per minute.
+                rotation:
+                  type: integer
+                  minimum: 0
+                  default: 0
+                  description: >-
+                    Any other number replaces the key. The old one stops working
+                    at once and the spend starts at 0.
+                vault:
+                  type: object
+                  default: {}
+                  properties:
+                    mount:
+                      type: string
+                      default: llm-keys
+                    providerConfigRef:
+                      type: string
+                      default: vault-cluster-secrets
+                      description: provider-vault ClusterProviderConfig that may write the entry.
+            status:
+              type: object
+              properties:
+                vaultPath:
+                  type: string
+                  description: Where the owner reads the key.
+                keyAlias:
+                  type: string
+                  description: Name of the key in LiteLLM.
+                baseUrl:
+                  type: string
+                  description: OpenAI-compatible endpoint the key is for.
+                message:
+                  type: string
+                  description: What the gateway answered, if the key is not registered.

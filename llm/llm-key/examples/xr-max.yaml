@@ -1,0 +1,23 @@
+---
+# Every field: one key for one Docker Sandbox, owned by a team, rotated once.
+apiVersion: llm.stuttgart-things.com/v1alpha1
+kind: LLMKey
+metadata:
+  name: opencode-demo
+  namespace: default
+spec:
+  owner: group:default/hill-valley
+  type: sandbox
+  gateway:
+    url: https://llm.example.com
+    providerConfigRef: litellm
+  models:
+    - chat-quality
+    - chat-default
+  maxBudget: 2.5
+  budgetDuration: 7d
+  rpmLimit: 30
+  rotation: 1
+  vault:
+    mount: llm-keys
+    providerConfigRef: vault-cluster-secrets
