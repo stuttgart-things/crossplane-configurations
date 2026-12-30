@@ -1150,7 +1150,7 @@ tasks:
           --src "$CONFIG" \
           --registry "$REGISTRY" \
           --username "$USERNAME" \
-          --password "env:$PASSWORD_ENV" \
+          --password "env://$PASSWORD_ENV" \
           --destination "$DESTINATION" \
           --progress plain 2>&1 | sed -E "$REDACT"
 
@@ -1267,7 +1267,7 @@ tasks:
           --src "$CONFIG" \
           --registry "ttl.sh" \
           --username "anonymous" \
-          --password "env:TTLSH_DUMMY_PASS" \
+          --password "env://TTLSH_DUMMY_PASS" \
           --destination "$DESTINATION" \
           --progress plain
 
