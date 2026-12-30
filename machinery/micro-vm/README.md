@@ -45,6 +45,14 @@ flowchart LR
 Everything is in the namespace `microvm-<name>` on the target cluster, which is
 deleted with the XR. The disk is an `emptyDir`: a new pod starts empty.
 
+Memory and disk are requested in full. A micro-VM that does not fit on a node stays
+`Pending` instead of filling the node's disk. The scheduler counts with the node's
+`status.capacity.ephemeral-storage`, which the kubelet reads only when it starts:
+restart it after growing a node's disk.
+
+> **Upgrading to v0.3.1** changes the pod template: running micro-VMs restart and
+> lose their files.
+
 - **Start:** the micro-VM is created once its network policy exists, so it never
   runs with open egress.
 - **Login:** one ZITADEL client per micro-VM
