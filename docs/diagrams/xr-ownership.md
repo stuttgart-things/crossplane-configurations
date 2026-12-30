@@ -43,6 +43,9 @@ graph LR
     n_cloud_config["cloud-config<br/><i>CloudInit</i>"]
     n_volume_claim["volume-claim<br/><i>VolumeClaim</i>"]
   end
+  subgraph llm
+    n_llm_key["llm-key<br/><i>LLMKey</i>"]
+  end
   subgraph machinery
     n_harvester_vm["harvester-vm<br/><i>HarvesterVM</i>"]
     n_micro_vm["micro-vm<br/><i>MicroVM</i>"]
@@ -76,6 +79,7 @@ graph LR
   n_harvester_vm --> n_ansible_run
   n_harvester_vm --> n_cloud_config
   n_harvester_vm --> n_volume_claim
+  n_llm_key --> n_vault_secrets
   n_micro_vm --> n_zitadel_oidc_client
   n_packer_release --> n_packer_build
   n_packer_release --> n_vm_provision
@@ -102,7 +106,7 @@ graph LR
 
 Not in the graph (13): `argocd-cluster`, `capability`, `cilium`, `cluster-backup`, `github-arc-controller`, `github-runner-set`, `micro-vm-host`, `minio`, `namespace`, `postgres-cluster`, `scheduled-run`, `tofu-run`, `vault-config` — neither depends on a Configuration of this repo nor is depended on by one.
 
-Entry points (nothing in this repo depends on them): `cluster`, `micro-vm`, `packer-release`, `postgres-db`, `virtual-machine`, `vm-batch`.
+Entry points (nothing in this repo depends on them): `cluster`, `llm-key`, `micro-vm`, `packer-release`, `postgres-db`, `virtual-machine`, `vm-batch`.
 
 ## What each one is
 
@@ -135,6 +139,7 @@ Entry points (nothing in this repo depends on them): `cluster`, `micro-vm`, `pac
 | k8s | [cloud-config](../../k8s/cloud-config/) | `CloudInit` | `resources.stuttgart-things.com` | Namespaced | v0.5.5 | — |
 | k8s | [namespace](../../k8s/namespace/) | `ManagedNamespace` | `resources.stuttgart-things.com` | Namespaced | v0.1.2 | — |
 | k8s | [volume-claim](../../k8s/volume-claim/) | `VolumeClaim` | `resources.stuttgart-things.com` | Namespaced | v0.1.0 | — |
+| llm | [llm-key](../../llm/llm-key/) | `LLMKey` | `llm.stuttgart-things.com` | Namespaced | v0.1.0 | `vault-secrets` |
 | machinery | [harvester-vm](../../machinery/harvester-vm/) | `HarvesterVM` | `resources.stuttgart-things.com` | Namespaced | v0.2.3 | `ansible-run`, `cloud-config`, `volume-claim` |
 | machinery | [micro-vm](../../machinery/micro-vm/) | `MicroVM` | `resources.stuttgart-things.com` | Namespaced | v0.3.1 | `zitadel-oidc-client` |
 | machinery | [micro-vm-host](../../machinery/micro-vm-host/) | `MicroVMHost` | `resources.stuttgart-things.com` | Namespaced | v0.1.1 | — |
@@ -187,6 +192,7 @@ diagrams can see.
 | `cloud-config` | go-templating → auto-ready | inline |
 | `namespace` | go-templating → auto-ready | inline |
 | `volume-claim` | go-templating → auto-ready | inline |
+| `llm-key` | go-templating → auto-ready | inline |
 | `harvester-vm` | environment-configs → patch-and-transform → patch-and-transform → go-templating → auto-ready | inline |
 | `micro-vm` | environment-configs → kcl → auto-ready | inline |
 | `micro-vm-host` | environment-configs → kcl → go-templating → auto-ready | inline |
@@ -235,6 +241,7 @@ diagrams can see.
 | `cloud-config` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-go-templating`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
 | `namespace` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-go-templating`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
 | `volume-claim` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-go-templating`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
+| `llm-key` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-go-templating`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-http` |
 | `harvester-vm` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-environment-configs`<br/>`xpkg.crossplane.io/crossplane-contrib/function-go-templating`<br/>`xpkg.crossplane.io/crossplane-contrib/function-patch-and-transform`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
 | `micro-vm` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-environment-configs`<br/>`xpkg.crossplane.io/crossplane-contrib/function-kcl`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
 | `micro-vm-host` | `xpkg.crossplane.io/crossplane-contrib/function-auto-ready`<br/>`xpkg.crossplane.io/crossplane-contrib/function-environment-configs`<br/>`xpkg.crossplane.io/crossplane-contrib/function-go-templating`<br/>`xpkg.crossplane.io/crossplane-contrib/function-kcl`<br/>`xpkg.crossplane.io/crossplane-contrib/provider-kubernetes` |
@@ -254,7 +261,7 @@ diagrams can see.
 
 ## What this deliberately does not show
 
-**Which managed resources an XR composes.** 13 of 43 Configurations delegate their Composition body to a KCL
+**Which managed resources an XR composes.** 13 of 44 Configurations delegate their Composition body to a KCL
 module (see the table above), so their children are not in this repo at
 all. For the rest the body is inline, but reading kinds out of it means
 pattern-matching a template — and the first draft of this generator did

@@ -1,0 +1,44 @@
+# Both down after the key was registered: the Request stays (removing it would
+# delete the key), and so does its readiness.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: snack-voting-llm-key
+  namespace: default
+  annotations:
+    llm.stuttgart-things.com/rotation: "0"
+    crossplane.io/composition-resource-name: key
+type: Opaque
+data:
+  OPENAI_API_KEY: c2stZXhhbXBsZS1ub3QtYS1yZWFsLWtleQ== # pragma: allowlist secret
+---
+apiVersion: vault.stuttgart-things.com/v1alpha1
+kind: VaultSecretSet
+metadata:
+  name: snack-voting-llm-key
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: vault
+status:
+  conditions:
+  - type: Ready
+    status: 'False'
+    reason: Creating
+---
+apiVersion: http.m.crossplane.io/v1alpha2
+kind: Request
+metadata:
+  name: snack-voting-bf2b742f
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: litellm-bf2b742f
+status:
+  requestDetails:
+    url: https://llm.example.com/key/list?return_full_object=true&key_alias=users%2Fjdoe%2Fsnack-voting%2Fbf2b742f
+  response:
+    statusCode: 503
+    body: 'upstream unavailable'
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available

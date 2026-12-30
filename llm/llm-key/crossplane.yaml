@@ -1,0 +1,33 @@
+---
+apiVersion: meta.pkg.crossplane.io/v1
+kind: Configuration
+metadata:
+  name: llm-key
+  annotations:
+    meta.crossplane.io/version: v0.1.0
+    meta.crossplane.io/maintainer: patrick.hermann@sva.de
+    meta.crossplane.io/source: github.com/stuttgart-things/crossplane-configurations
+    meta.crossplane.io/license: Apache-2.0
+    meta.crossplane.io/description: |
+      One virtual key of a LiteLLM gateway with budget, rate limit and models,
+      from a namespaced `LLMKey` XR. The owner reads it in Vault.
+    meta.crossplane.io/readme: |
+      # llm-key
+
+      Generates the key in the cluster, writes it to Vault through a
+      `VaultSecretSet` and then registers it in LiteLLM through provider-http.
+      Deleting the XR deletes the key in LiteLLM and the entry in Vault.
+      provider-http logs in with a LiteLLM key that may only manage the keys it
+      created itself, not with the master key.
+spec:
+  crossplane:
+    version: ">=v2.1.3"
+  dependsOn:
+    - provider: xpkg.crossplane.io/crossplane-contrib/provider-http
+      version: ">=v1.0.16,<v2.0.0"
+    - configuration: ghcr.io/stuttgart-things/crossplane-configurations/vault-secrets
+      version: ">=v0.4.0,<v1.0.0"
+    - function: xpkg.crossplane.io/crossplane-contrib/function-go-templating
+      version: ">=v0.12.1,<v0.13.0"
+    - function: xpkg.crossplane.io/crossplane-contrib/function-auto-ready
+      version: ">=v0.6.5,<v0.7.0"
