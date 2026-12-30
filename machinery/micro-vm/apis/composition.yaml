@@ -234,9 +234,11 @@ spec:
                                     httpGet = {path = "/healthz", port = "http"}
                                     periodSeconds = 3
                                 }
-                                # Kata sizes the VM by the limits.
+                                # Kata sizes the VM by the limits. The disk is
+                                # requested in full: sizeLimit alone reserves
+                                # nothing, and full disks would evict each other.
                                 resources = {
-                                    requests = {cpu = "500m", memory = _size.memory}
+                                    requests = {cpu = "500m", memory = _size.memory, "ephemeral-storage" = _size.disk}
                                     limits = {cpu = _size.cpu, memory = _size.memory}
                                 }
                                 volumeMounts = [{name = "home", mountPath = "/home/coder"}] + _caMounts
