@@ -845,7 +845,7 @@ tasks:
       - |
         set -euo pipefail
 
-        DAGGER_MOD_LINTING="${DAGGER_MOD_LINTING:-github.com/stuttgart-things/dagger/linting@v0.115.0}"
+        DAGGER_MOD_LINTING="${DAGGER_MOD_LINTING:-github.com/stuttgart-things/dagger/linting@v1.0.0}"
         OUT="${OUT:-/tmp/pre-commit-findings.txt}"
 
         gum style --foreground 4 "→ pre-commit (dagger)"
@@ -912,7 +912,7 @@ tasks:
         #   selector: expected exactly one required resource, got 0
         # while the same Configuration was green in CI — which reads as a
         # problem with the Configuration, not with the pin.
-        DAGGER_MOD="${DAGGER_MOD:-github.com/stuttgart-things/dagger/crossplane@v0.118.1}"
+        DAGGER_MOD="${DAGGER_MOD:-github.com/stuttgart-things/dagger/crossplane@v1.0.0}"
 
         gum style --foreground 4 "→ verify $CONFIG"
         echo "  provider-kubernetes: $PROV_VER"
@@ -1063,8 +1063,8 @@ tasks:
           DESTINATION="$REGISTRY/$USERNAME/$PKG_NAME:$NEW"
         fi
         # Pinned: without a version Dagger 1.0 picks the 2025 tag 09.1.6, which
-        # no longer compiles. push needs a Dagger 0.21 CLI until the migration.
-        DAGGER_MOD="${DAGGER_MOD:-github.com/stuttgart-things/dagger/crossplane@v0.143.0}"
+        # no longer compiles.
+        DAGGER_MOD="${DAGGER_MOD:-github.com/stuttgart-things/dagger/crossplane@v1.0.0}"
 
         # --- never overwrite a published tag ---
         # A push to an existing tag replaces it silently, and a cluster that
@@ -1242,8 +1242,8 @@ tasks:
         DESTINATION="ttl.sh/$TTL_PREFIX/$PKG_NAME:$TTL"
 
         # Pinned: without a version Dagger 1.0 picks the 2025 tag 09.1.6, which
-        # no longer compiles. push needs a Dagger 0.21 CLI until the migration.
-        DAGGER_MOD="${DAGGER_MOD:-github.com/stuttgart-things/dagger/crossplane@v0.143.0}"
+        # no longer compiles.
+        DAGGER_MOD="${DAGGER_MOD:-github.com/stuttgart-things/dagger/crossplane@v1.0.0}"
 
         gum style --foreground 4 "→ push-dev $CONFIG"
         echo "  package:     $PKG_NAME"
