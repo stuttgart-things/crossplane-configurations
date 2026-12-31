@@ -152,6 +152,12 @@ spec:
                 vaultPath:
                   type: string
                   description: Where the orderer reads the credentials.
+                serverCA:
+                  type: string
+                  description: >-
+                    ConfigMap/key in the app namespace with the CA for
+                    sslmode=verify-full. Unset while the server certificate
+                    comes from CNPG's own CA.
                 message:
                   type: string
                   description: Error CNPG reports for the database or the role, or that the name is taken.

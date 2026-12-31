@@ -49,6 +49,31 @@ flowchart LR
 - Postgres itself does not know ZITADEL. Apps and people log in with role and
   password.
 
+### Verify the server
+
+`uri` uses `sslmode=require`: encrypted, but the server is not checked. When the
+shared cluster takes its certificate from an issuer
+([server certificate](../postgres-cluster/README.md#server-certificate)),
+`status.serverCA` names the ConfigMap and key with the CA, and the Secret also has
+`uri_verify_full`. The CA is a file, so the app mounts it and says where it is:
+
+```yaml
+env:
+  - name: DATABASE_URL
+    valueFrom:
+      secretKeyRef: {name: postgres-snack-voting, key: uri_verify_full}
+  - name: PGSSLROOTCERT
+    value: /etc/postgres-ca/trust-bundle.pem
+volumeMounts:
+  - {name: postgres-ca, mountPath: /etc/postgres-ca, readOnly: true}
+volumes:
+  - name: postgres-ca
+    configMap: {name: cluster-trust-bundle}
+```
+
+`PGSSLROOTCERT` works for libpq and the drivers that follow it. Others take the
+path in the URL (`&sslrootcert=...`) or in their own settings.
+
 ### Rotate
 
 1. Set `rotatePassword: true`.
