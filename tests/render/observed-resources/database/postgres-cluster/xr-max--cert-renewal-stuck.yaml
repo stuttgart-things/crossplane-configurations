@@ -1,0 +1,56 @@
+# In use, but the renewal is not Ready: the Cluster must not fall back to CNPG's CA.
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: shared-restored-server-certificate
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: server-certificate
+spec:
+  forProvider:
+    manifest:
+      apiVersion: cert-manager.io/v1
+      kind: Certificate
+      metadata:
+        name: shared-server-cert
+status:
+  atProvider:
+    manifest:
+      apiVersion: cert-manager.io/v1
+      kind: Certificate
+      metadata:
+        name: shared-server-cert
+      status:
+        conditions:
+        - type: Ready
+          status: 'False'
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: shared-restored-cluster
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: cluster
+spec:
+  forProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: shared
+status:
+  atProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: shared
+      spec:
+        certificates:
+          serverTLSSecret: shared-server-cert
+          serverCASecret: shared-server-cert
+      status:
+        conditions:
+        - type: Ready
+          status: 'True'

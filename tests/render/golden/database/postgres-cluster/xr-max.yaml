@@ -31,6 +31,9 @@ spec:
     - apiVersion: kubernetes.m.crossplane.io/v1alpha1
       kind: Object
       name: shared-restored-scheduled-backup
+    - apiVersion: kubernetes.m.crossplane.io/v1alpha1
+      kind: Object
+      name: shared-restored-server-certificate
 status:
   backup:
     archiving: Unknown
@@ -46,12 +49,14 @@ status:
     status: "True"
     type: Synced
   - lastTransitionTime: "2024-01-01T00:00:00Z"
-    message: 'Unready resources: backup-credentials, cluster, namespace, and 5 more'
+    message: 'Unready resources: backup-credentials, cluster, namespace, and 6 more'
     reason: Creating
     status: "False"
     type: Ready
   host: shared-rw.postgres-restore.svc
   ready: false
+  serverCertificate:
+    issuer: operator
 ---
 apiVersion: kubernetes.m.crossplane.io/v1alpha1
 kind: Object
@@ -538,3 +543,63 @@ spec:
     name: apps-dev-kubernetes
   readiness:
     policy: SuccessfulCreate
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: server-certificate
+  labels:
+    crossplane.io/composite: shared-restored
+  name: shared-restored-server-certificate
+  namespace: default
+  ownerReferences:
+  - apiVersion: database.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: PostgresCluster
+    name: shared-restored
+    uid: eb67e200-fc7e-51f6-b9e5-6dd2b17bd0da
+spec:
+  forProvider:
+    manifest:
+      apiVersion: cert-manager.io/v1
+      kind: Certificate
+      metadata:
+        name: shared-server-cert
+        namespace: postgres-restore
+      spec:
+        dnsNames:
+        - shared-rw
+        - shared-rw.postgres-restore
+        - shared-rw.postgres-restore.svc
+        - shared-rw.postgres-restore.svc.cluster.local
+        - shared-r
+        - shared-r.postgres-restore
+        - shared-r.postgres-restore.svc
+        - shared-r.postgres-restore.svc.cluster.local
+        - shared-ro
+        - shared-ro.postgres-restore
+        - shared-ro.postgres-restore.svc
+        - shared-ro.postgres-restore.svc.cluster.local
+        issuerRef:
+          group: cert-manager.io
+          kind: ClusterIssuer
+          name: cluster-ca
+        privateKey:
+          algorithm: ECDSA
+          size: 256
+        secretName: shared-server-cert
+        secretTemplate:
+          labels:
+            cnpg.io/reload: ""
+        usages:
+        - digital signature
+        - server auth
+  managementPolicies:
+  - '*'
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: apps-dev-kubernetes
+  readiness:
+    policy: DeriveFromObject

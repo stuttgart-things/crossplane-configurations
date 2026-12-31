@@ -176,6 +176,45 @@ spec:
                       maximum: 90
                       default: 10
                       description: Alert when less than this is free on a volume.
+                serverCertificate:
+                  type: object
+                  description: >-
+                    Server certificate from cert-manager instead of CNPG's own
+                    CA, so clients can use sslmode=verify-full with a CA they
+                    already have. Unset keeps CNPG's CA.
+                  required:
+                    - issuerRef
+                  properties:
+                    issuerRef:
+                      type: object
+                      description: >-
+                        Must sign in-cluster service names, and its CA must keep
+                        its key on renewal.
+                      required:
+                        - name
+                      properties:
+                        name:
+                          type: string
+                          minLength: 1
+                        kind:
+                          type: string
+                          enum:
+                            - ClusterIssuer
+                            - Issuer
+                          default: ClusterIssuer
+                    trustBundle:
+                      type: object
+                      default: {}
+                      description: >-
+                        ConfigMap with the issuer's CA, present in the clients'
+                        namespaces. Only passed on to the orderer.
+                      properties:
+                        configMap:
+                          type: string
+                          default: cluster-trust-bundle
+                        key:
+                          type: string
+                          default: trust-bundle.pem
                 recovery:
                   type: object
                   description: >-
@@ -203,6 +242,12 @@ spec:
                   type: boolean
                 host:
                   type: string
+                serverCertificate:
+                  type: object
+                  properties:
+                    issuer:
+                      type: string
+                      description: The issuer in use; `operator` is CNPG's own CA.
                 backup:
                   type: object
                   properties:

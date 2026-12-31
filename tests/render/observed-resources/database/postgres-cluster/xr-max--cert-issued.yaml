@@ -1,0 +1,52 @@
+# The certificate is issued: the Cluster may now reference it.
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: shared-restored-server-certificate
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: server-certificate
+spec:
+  forProvider:
+    manifest:
+      apiVersion: cert-manager.io/v1
+      kind: Certificate
+      metadata:
+        name: shared-server-cert
+status:
+  atProvider:
+    manifest:
+      apiVersion: cert-manager.io/v1
+      kind: Certificate
+      metadata:
+        name: shared-server-cert
+      status:
+        conditions:
+        - type: Ready
+          status: 'True'
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: shared-restored-cluster
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: cluster
+spec:
+  forProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: shared
+status:
+  atProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: shared
+      status:
+        conditions:
+        - type: Ready
+          status: 'True'

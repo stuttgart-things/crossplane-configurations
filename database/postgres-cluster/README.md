@@ -14,6 +14,7 @@ ordered with [postgres-db](../postgres-db/).
 | `ObjectStore`, `ScheduledBackup` | `backup.enabled` (default) |
 | `ObjectStore` `<name>-origin`, read only | `recovery` |
 | `PodMonitor`, `PrometheusRule` | `monitoring.enabled` |
+| cert-manager `Certificate` `<name>-server-cert` | `serverCertificate` |
 
 ## Backup
 
@@ -56,6 +57,28 @@ clean-up, which starts at 85 percent used.
 
 With `deletionPolicy: Orphan` both objects stay on the target cluster, like the
 Cluster itself, when the XR is deleted or monitoring is switched off again.
+
+## Server certificate
+
+By default CNPG signs the server certificate with a CA of its own, which clients
+do not have. With `serverCertificate.issuerRef` it comes from cert-manager:
+
+```yaml
+serverCertificate:
+  issuerRef:
+    name: cluster-ca
+```
+
+Clients then use `sslmode=verify-full` with the ConfigMap in `trustBundle`
+(default `cluster-trust-bundle`).
+
+- The issuer must sign in-cluster names such as `shared-rw.postgres-shared.svc`.
+- Its CA must **keep its key on renewal** (`rotationPolicy: Never`). Otherwise
+  the bundle stops matching the certificate until that is reissued.
+- The Cluster switches only after the certificate was issued;
+  `status.serverCertificate.issuer` shows which one is in use.
+- Clients that pinned CNPG's CA (`<name>-ca`) must change to the bundle.
+- The client CA stays CNPG's own, so the issuer cannot create database logins.
 
 ## Recovery
 
@@ -100,6 +123,7 @@ On the target cluster:
   `ClusterSecretStore` named in `objectStore.credentials`, and the CA ConfigMap
   (default `cluster-trust-bundle`) in the Cluster's namespace
 
+- for `serverCertificate`: cert-manager and the issuer
 - for monitoring: the Prometheus Operator CRDs, and a Prometheus that selects
   `PodMonitor` and `PrometheusRule` objects in the Cluster's namespace
 

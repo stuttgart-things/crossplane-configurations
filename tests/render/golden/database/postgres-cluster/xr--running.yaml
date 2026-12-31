@@ -50,6 +50,8 @@ status:
     type: Ready
   host: shared-rw.postgres-shared.svc
   ready: true
+  serverCertificate:
+    issuer: operator
 ---
 apiVersion: kubernetes.m.crossplane.io/v1alpha1
 kind: Object
