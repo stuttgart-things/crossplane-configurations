@@ -59,7 +59,7 @@ jobs:
       fail-fast: false
       matrix:
         config: ${{ fromJson(needs.discover-all.outputs.configs) }}
-    uses: stuttgart-things/github-workflow-templates/.github/workflows/call-crossplane-verify.yaml@0c3573cede410d6f5644a2017a88328e4f4951f2 # v3.0.0
+    uses: stuttgart-things/github-workflow-templates/.github/workflows/call-crossplane-verify.yaml@cfb3016e23f3955d990d27bf42659fc94dd2749f # v3.1.0
     with:
       src: ${{ matrix.config }}
       runs-on: dagger-labul
