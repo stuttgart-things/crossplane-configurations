@@ -255,7 +255,7 @@ So both scripts source `crossplane-version.sh` and refuse below the floor:
 
 ```
 render-golden: crossplane v2.1.3 is older than the required v2.3.0
-       CI pins v2.4.1 (crossplane-versions.env).
+       CI pins v2.5.1 (crossplane-versions.env).
        Regenerating with this CLI drops spec.crossplane.resourceRefs
        from every snapshot. Refusing.
 ```
@@ -268,8 +268,8 @@ CLI that caused it.
 On the happy path each run now names the tool that produced the output:
 
 ```
-render-golden: crossplane v2.4.1 (CI pins v2.4.1, floor v2.3.0)
-render-golden: core image xpkg.crossplane.io/crossplane/crossplane:v2.4.0
+render-golden: crossplane v2.5.1 (CI pins v2.5.1, floor v2.3.0)
+render-golden: core image xpkg.crossplane.io/crossplane/crossplane:v2.5.0
 ```
 
 ### One source for the numbers
