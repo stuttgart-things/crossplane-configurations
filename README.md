@@ -211,7 +211,7 @@ Each Configuration follows the same structure:
 - [`crossplane` CLI](https://docs.crossplane.io/latest/cli/) — local rendering, packaging
 - [`task`](https://taskfile.dev/) — runs the workflows in [`Taskfile.yaml`](Taskfile.yaml)
 - [`gum`](https://github.com/charmbracelet/gum) — interactive prompts inside the tasks
-- [`dagger`](https://dagger.io/) — used by `task pre-commit` (lint hooks), `task verify` (offline validation), and `task push` (OCI build & publish)
+- [`dagger`](https://dagger.io/) **1.0 or later** — used by `task pre-commit` (lint hooks), `task verify` (offline validation), and `task push` (OCI build & publish)
 - `kubectl`, `yq` — invoked by `task check` / `task apply-dev`
 - A reachable Kubernetes cluster — required for `task check`, `task apply-dev`, and end-to-end iteration
 
