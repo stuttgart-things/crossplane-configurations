@@ -109,6 +109,19 @@ spec:
                 celQuery = "has(object.data) && has(object.data.owner) && object.data.owner == '${_owner}'"
             })
 
+            # --- live objects -------------------------------------------------
+            _live = lambda k: str -> any {
+                _m = [
+                    v.Resource?.status?.atProvider?.manifest or {} for _, v in _ocds
+                    if v?.Resource?.spec?.forProvider?.manifest?.kind == k
+                ]
+                _m[0] if _m else {}
+            }
+            _liveCluster = _live("Cluster")
+            # Set by PostgresCluster once its server certificate comes from an
+            # issuer whose CA the apps have: "<ConfigMap>/<key>".
+            _serverCa = (_liveCluster?.metadata?.annotations or {})?["database.stuttgart-things.com/server-ca"] or ""
+
             # --- credentials --------------------------------------------------
             # Generated once in Vault and distributed by ESO, so no password is
             # ever in an Object spec.
@@ -187,6 +200,8 @@ spec:
                     host = "{{ .host }}"
                     port = "{{ .port }}"
                     uri = "postgresql://{{ .username }}:{{ .password }}@{{ .host }}:{{ .port }}/{{ .database }}?sslmode=require"
+                    # Apart from `uri`: clients without the CA file would fail.
+                    if _serverCa: uri_verify_full = "postgresql://{{ .username }}:{{ .password }}@{{ .host }}:{{ .port }}/{{ .database }}?sslmode=verify-full"
                 }
             })
 
@@ -294,14 +309,6 @@ spec:
             }, ["Observe"], _derived)
 
             # --- status -------------------------------------------------------
-            _live = lambda k: str -> any {
-                _m = [
-                    v.Resource?.status?.atProvider?.manifest or {} for _, v in _ocds
-                    if v?.Resource?.spec?.forProvider?.manifest?.kind == k
-                ]
-                _m[0] if _m else {}
-            }
-            _liveCluster = _live("Cluster")
             _liveRole = _live("DatabaseRole")
             _liveDb = _live("Database")
             _archiving = [
@@ -322,6 +329,7 @@ spec:
                     database = _db
                     secretRef = "{}/{}".format(_appNs, _appSecret)
                     if _ownerEntry: vaultPath = "{}/{}".format(_mount, _ownerEntry)
+                    if _serverCa: serverCA = {configMap = _serverCa.split("/")[0], key = _serverCa.split("/")[1]}
                     message = _message
                     backup = {
                         retention = _retention

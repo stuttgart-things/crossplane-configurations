@@ -65,6 +65,12 @@ spec:
             _maxAgeHours = _monitoring?.backupMaxAgeHours or 26
             _minFree = _monitoring?.storageMinFreePercent or 10
 
+            _serverCert = _spec?.serverCertificate or {}
+            _serverCertOn = "serverCertificate" in _spec
+            _issuer = _serverCert?.issuerRef or {}
+            _bundle = _serverCert?.trustBundle or {}
+            _serverSecret = "{}-server-cert".format(_name)
+
             _plugin = "barman-cloud.cloudnative-pg.io"
             _keep = ["Observe", "Create", "Update", "LateInitialize"]
 
@@ -166,6 +172,47 @@ spec:
                 spec.configuration = _s3Config
             }, _dataPolicies, _created)
 
+            # --- server certificate -----------------------------------------
+            _observed = lambda k: str -> any {
+                _m = [
+                    v.Resource?.status?.atProvider?.manifest or {} for _, v in _ocds
+                    if v?.Resource?.spec?.forProvider?.manifest?.kind == k
+                ]
+                _m[0] if _m else {}
+            }
+            _certificate = _object("server-certificate", {
+                apiVersion = "cert-manager.io/v1"
+                kind = "Certificate"
+                metadata = {name = _serverSecret, namespace = _ns}
+                spec = {
+                    secretName = _serverSecret
+                    # Without the label CNPG keeps serving the old certificate
+                    # after a renewal.
+                    secretTemplate.labels = {"cnpg.io/reload" = ""}
+                    privateKey = {algorithm = "ECDSA", size = 256}
+                    usages = ["digital signature", "server auth"]
+                    dnsNames = [
+                        "{}-{}{}".format(_name, svc, suffix)
+                        for svc in ["rw", "r", "ro"]
+                        for suffix in ["", ".${_ns}", ".${_ns}.svc", ".${_ns}.svc.cluster.local"]
+                    ]
+                    issuerRef = {
+                        group = "cert-manager.io"
+                        kind = _issuer?.kind or "ClusterIssuer"
+                        name = _issuer?.name
+                    }
+                }
+            }, _dataPolicies, _derived)
+            # CNPG stops reconciling a Cluster, failover included, whose Secret
+            # is missing. So it is referenced only once it was issued, and then
+            # stays: a renewal that is not Ready must not switch the CA back.
+            _certReady = "True" in [
+                c?.status for c in (_observed("Certificate")?.status?.conditions or [])
+                if c?.type == "Ready"
+            ]
+            _certUsed = _observed("Cluster")?.spec?.certificates?.serverTLSSecret == _serverSecret
+            _certOn = _serverCertOn and (_certReady or _certUsed)
+
             _cluster = _object("cluster", {
                 apiVersion = "postgresql.cnpg.io/v1"
                 kind = "Cluster"
@@ -175,6 +222,8 @@ spec:
                     # Read back by PostgresDB, which shows it to the orderer.
                     annotations = {
                         "database.stuttgart-things.com/backup-retention" = _retention if _backupOn else "none"
+                        if _certOn: "database.stuttgart-things.com/server-ca" = "{}/{}".format(
+                            _bundle?.configMap or "cluster-trust-bundle", _bundle?.key or "trust-bundle.pem")
                     }
                 }
                 spec = {
@@ -186,6 +235,12 @@ spec:
                         if _spec.storage?.storageClass: storageClass = _spec.storage.storageClass
                     }
                     if _spec?.resources: resources = _spec.resources
+                    # The server side only. The client CA stays CNPG's own, or the
+                    # issuer could mint logins as streaming_replica.
+                    if _certOn: certificates = {
+                        serverTLSSecret = _serverSecret
+                        serverCASecret = _serverSecret
+                    }
                     # THE isolation between ordered databases. PostgreSQL grants
                     # CONNECT on every database to PUBLIC, and CNPG's Database CR
                     # cannot revoke it. `sameuser` admits a role only to the
@@ -373,6 +428,7 @@ spec:
                 status = {
                     ready = _cond("Ready") == "True"
                     host = "{}-rw.{}.svc".format(_name, _ns)
+                    serverCertificate.issuer = _issuer?.name if _certOn else "operator"
                     backup = {
                         enabled = _backupOn
                         if _backupOn: retention = _retention
@@ -385,7 +441,8 @@ spec:
                 + ([_s3] if _storeOn else []) \
                 + ([_archive, _scheduled] if _backupOn else []) \
                 + ([_origin] if _recoveryOn else []) \
-                + ([_podMonitor, _alerts] if _monitoringOn else [])
+                + ([_podMonitor, _alerts] if _monitoringOn else []) \
+                + ([_certificate] if _serverCertOn else [])
 
     - step: automatically-detect-ready-composed-resources
       functionRef:

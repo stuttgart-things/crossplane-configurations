@@ -33,6 +33,8 @@ status:
     type: Ready
   host: demo-rw.postgres-shared.svc
   ready: false
+  serverCertificate:
+    issuer: operator
 ---
 apiVersion: kubernetes.m.crossplane.io/v1alpha1
 kind: Object

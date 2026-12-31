@@ -42,6 +42,13 @@ spec:
     ca:
       configMap: lab-ca
       key: ca.crt
+  serverCertificate:
+    issuerRef:
+      name: cluster-ca
+      kind: ClusterIssuer
+    trustBundle:
+      configMap: lab-ca
+      key: ca.crt
   recovery:
     sourceServerName: shared
     recoveryTarget:

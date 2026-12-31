@@ -4,7 +4,7 @@ kind: Configuration
 metadata:
   name: postgres-cluster
   annotations:
-    meta.crossplane.io/version: v0.2.0
+    meta.crossplane.io/version: v0.3.0
     meta.crossplane.io/maintainer: patrick.hermann@sva.de
     meta.crossplane.io/source: github.com/stuttgart-things/crossplane-configurations
     meta.crossplane.io/license: Apache-2.0
@@ -21,6 +21,7 @@ metadata:
       database of their own name. Databases are ordered with `PostgresDB`
       (postgres-db). `monitoring.enabled` adds a `PodMonitor` and alerts on
       failed backups, WAL archiving and disk space.
+      `serverCertificate` takes the server certificate from cert-manager.
 spec:
   crossplane:
     version: ">=v2.1.3"

@@ -1,0 +1,135 @@
+# The shared cluster has a certificate from an issuer: uri_verify_full and status.serverCA appear.
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: snack-voting-role
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: role
+spec:
+  forProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: DatabaseRole
+      metadata:
+        name: shared-snack-voting
+status:
+  atProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: DatabaseRole
+      metadata:
+        name: shared-snack-voting
+      status:
+        applied: true
+        observedGeneration: 1
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: snack-voting-database
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: database
+spec:
+  forProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Database
+      metadata:
+        name: shared-snack-voting
+status:
+  atProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Database
+      metadata:
+        name: shared-snack-voting
+      status:
+        applied: true
+        observedGeneration: 1
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: snack-voting-postgres-cluster
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: postgres-cluster
+spec:
+  forProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: shared
+status:
+  atProvider:
+    manifest:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      metadata:
+        name: shared
+        annotations:
+          database.stuttgart-things.com/backup-retention: 7d
+          database.stuttgart-things.com/server-ca: cluster-trust-bundle/trust-bundle.pem
+      status:
+        conditions:
+        - type: Ready
+          status: 'True'
+        - type: ContinuousArchiving
+          status: 'True'
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: snack-voting-claim
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: claim
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: shared-snack-voting-claim
+status:
+  atProvider:
+    manifest:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: shared-snack-voting-claim
+      data:
+        owner: user:default/jdoe
+        database: snack_voting
+        order: default/snack-voting
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
