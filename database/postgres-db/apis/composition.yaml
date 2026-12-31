@@ -329,7 +329,7 @@ spec:
                     database = _db
                     secretRef = "{}/{}".format(_appNs, _appSecret)
                     if _ownerEntry: vaultPath = "{}/{}".format(_mount, _ownerEntry)
-                    if _serverCa: serverCA = _serverCa
+                    if _serverCa: serverCA = {configMap = _serverCa.split("/")[0], key = _serverCa.split("/")[1]}
                     message = _message
                     backup = {
                         retention = _retention

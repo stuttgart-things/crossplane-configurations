@@ -60,7 +60,9 @@ status:
   message: ""
   ready: true
   secretRef: snack-voting/postgres-snack-voting
-  serverCA: cluster-trust-bundle/trust-bundle.pem
+  serverCA:
+    configMap: cluster-trust-bundle
+    key: trust-bundle.pem
   vaultPath: postgres/users/jdoe/apps-dev-shared-snack-voting
 ---
 apiVersion: kubernetes.m.crossplane.io/v1alpha1
