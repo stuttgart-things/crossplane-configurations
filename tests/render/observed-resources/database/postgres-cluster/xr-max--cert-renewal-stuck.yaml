@@ -48,8 +48,8 @@ status:
         name: shared
       spec:
         certificates:
-          serverTLSSecret: shared-server-cert
-          serverCASecret: shared-server-cert
+          serverTLSSecret: shared-server-cert # pragma: allowlist secret
+          serverCASecret: shared-server-cert # pragma: allowlist secret
       status:
         conditions:
         - type: Ready
