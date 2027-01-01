@@ -1,0 +1,35 @@
+# The claim is from an earlier order of the same owner (another uid), torn down
+# with Orphan: the password in Vault is adopted, not generated.
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: snack-voting-claim
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: claim
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: shared-snack-voting-claim
+status:
+  atProvider:
+    manifest:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: shared-snack-voting-claim
+      data:
+        owner: user:default/jdoe
+        database: snack_voting
+        order: default/snack-voting
+        uid: 11111111-1111-1111-1111-111111111111
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess

@@ -100,7 +100,11 @@ The ConfigMap `<pg>-<db>-claim` next to the CNPG Cluster records who owns a
 database name. It is created before anything else and stays after `Orphan`.
 
 - The same `spec.owner` orders the name again: they get their data and password
-  back.
+  back. The claim holds the `uid` of the order that wrote it; when that is another
+  order, the password is read from Vault instead of generated.
+- If the Vault entry is gone although the claim is still there, the new order does
+  not become Ready (`SourcesResolved=False` on `<xr>-credentials`). Set
+  `rotatePassword: true` to generate a new password, then back to `false`.
 - Anyone else is refused. The XR does not become Ready, `status.message` says the
   name is taken, and no credentials are created.
 - To give the name away, the platform team drops the database, the role and the
