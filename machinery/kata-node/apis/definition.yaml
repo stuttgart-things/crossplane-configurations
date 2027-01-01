@@ -1,0 +1,127 @@
+---
+apiVersion: apiextensions.crossplane.io/v2
+kind: CompositeResourceDefinition
+metadata:
+  name: katanodes.resources.stuttgart-things.com
+spec:
+  group: resources.stuttgart-things.com
+  scope: Namespaced
+  defaultCompositeDeletePolicy: Foreground
+  names:
+    kind: KataNode
+    plural: katanodes
+    singular: katanode
+  versions:
+    - name: v1alpha1
+      served: true
+      referenceable: true
+      additionalPrinterColumns:
+        - name: Cluster
+          type: string
+          jsonPath: .spec.clusterName
+        - name: IP
+          type: string
+          jsonPath: .status.ip
+        - name: Message
+          type: string
+          jsonPath: .status.message
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required:
+                - clusterName
+                - server
+                - vm
+              properties:
+                clusterName:
+                  type: string
+                  minLength: 1
+                  maxLength: 63
+                  description: The cluster the node joins, as MicroVM orders name it.
+                  x-kubernetes-validations:
+                    - rule: self == oldSelf
+                      message: clusterName is immutable
+                server:
+                  type: string
+                  minLength: 1
+                  maxLength: 253
+                  pattern: "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"
+                  description: >-
+                    DNS name or IP of the cluster's RKE2 server. The join run logs
+                    in there over SSH and reads the version and the join token.
+                vm:
+                  type: object
+                  required:
+                    - templateVmId
+                  description: The VM, named like the XR.
+                  properties:
+                    cpu:
+                      type: string
+                      default: "8"
+                      description: vCPU cores.
+                    memory:
+                      type: string
+                      default: "32768"
+                      description: Memory in MiB.
+                    disk:
+                      type: string
+                      default: "200"
+                      description: Disk in GB. Most of it goes to /var, where micro-VMs live.
+                    templateVmId:
+                      type: string
+                      minLength: 1
+                      description: >-
+                        VMID of the Proxmox template. Required: with the
+                        environment's value, a new template there would rebuild the
+                        node.
+                    node:
+                      type: string
+                      description: >-
+                        Proxmox node. Needs nested virtualization. Default: the
+                        environment's.
+                    tags:
+                      type: array
+                      items:
+                        type: string
+                      description: Proxmox tags, added to the environment's.
+                environmentConfig:
+                  type: string
+                  default: default
+                  description: Selects proxmoxvm's EnvironmentConfig (the lab).
+                ansible:
+                  type: object
+                  properties:
+                    runID:
+                      type: string
+                      pattern: "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+                      description: >-
+                        Change it to run the join again. The old run and its logs
+                        are deleted.
+                    varsFile:
+                      type: array
+                      items:
+                        type: string
+                      description: More variables for the setup of the VM, `key+-value`.
+                    joinCollections:
+                      type: array
+                      items:
+                        type: string
+                      description: >-
+                        Ansible collections for the join, instead of the
+                        environment's. Needs sthings.rke with rke2_join_worker.
+            status:
+              type: object
+              properties:
+                ready:
+                  type: boolean
+                  description: The node has joined and Kata runs on it.
+                ip:
+                  type: string
+                vmId:
+                  type: string
+                message:
+                  type: string
+                  description: What is being done or what failed, empty when ready.

@@ -1,0 +1,171 @@
+---
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: kata-node
+  labels:
+    crossplane.io/xrd: katanodes.resources.stuttgart-things.com
+spec:
+  compositeTypeRef:
+    apiVersion: resources.stuttgart-things.com/v1alpha1
+    kind: KataNode
+  mode: Pipeline
+  pipeline:
+    - step: render
+      functionRef:
+        name: function-kcl
+      input:
+        apiVersion: krm.kcl.dev/v1alpha1
+        kind: KCLInput
+        metadata:
+          name: kata-node
+        spec:
+          source: | # pragma: allowlist secret
+            oxr = option("params").oxr
+            _ocds = option("params")?.ocds or {}
+
+            _xr = oxr.metadata.name
+            _xrNs = oxr.metadata?.namespace or "default"
+            _spec = oxr.spec
+            # It becomes the host name.
+            assert len(_xr) <= 50, "metadata.name must have at most 50 characters, got ${_xr}"
+
+            # XRD defaults are repeated here: `crossplane render` applies none.
+            _vm = _spec.vm
+            _ansible = _spec?.ansible or {}
+            _runID = _ansible?.runID or ""
+
+            _group = "resources.stuttgart-things.com/v1alpha1"
+            _meta = lambda key: str, name: str, ready: str -> any {
+                {
+                    name = name
+                    namespace = _xrNs
+                    annotations = {
+                        "krm.kcl.dev/composition-resource-name" = key
+                        if ready:
+                            "krm.kcl.dev/ready" = ready
+                    }
+                }
+            }
+
+            # --- what is there --------------------------------------------------
+            _vmShare = _ocds?["vm"]?.Resource?.status?.share or {}
+            _ips = _vmShare?.ip or []
+            _ip = _ips[0] if len(_ips) > 0 else ""
+            # The PipelineRun's own verdict, not the Ready of the AnsibleRun.
+            _setUp = _vmShare?.ansibleSucceeded == "True"
+            _join = _ocds?["join"]?.Resource or {}
+            _joinSpec = _join?.spec or {}
+            _joined = _join?.status?.succeeded == "True"
+
+            # --- VM -------------------------------------------------------------
+            # Never Ready before the join has succeeded: the VM alone takes no
+            # micro-VM, and an order service counts the node from Ready on.
+            _vmXr = {
+                apiVersion = _group
+                kind = "NativeProxmoxVM"
+                metadata = _meta("vm", "{}-vm".format(_xr), "" if _joined else "False")
+                spec = {
+                    environmentConfig = _spec?.environmentConfig or "default"
+                    vm = {
+                        name = _xr
+                        cpu = _vm?.cpu or "8"
+                        memory = _vm?.memory or "32768"
+                        disk = _vm?.disk or "200"
+                        templateVmId = _vm.templateVmId
+                        # VMX/SVM for /dev/kvm in the guest
+                        cpuType = "host"
+                        agentEnabled = True
+                        if _vm?.node:
+                            node = _vm.node
+                        if _vm?.tags:
+                            tags = _vm.tags
+                            tagsPolicy = "Merge"
+                    }
+                    cloudInit.ipv4Address = "dhcp"
+                    ansible = {
+                        enabled = True
+                        playbooks = ["sthings.baseos.setup"]
+                        varsFile = [
+                            "manage_filesystem+-true"
+                            # Micro-VMs, images and logs live on /var, which takes the rest.
+                            "lvm_root_sizing+-15%"
+                            "lvm_home_sizing+-5%"
+                            "update_packages+-true"
+                            "vm_hostname+-{}".format(_xr)
+                        ] + (_ansible?.varsFile or [])
+                    }
+                }
+            }
+
+            # --- join -----------------------------------------------------------
+            # A PipelineRun runs once, and not emitting it deletes it. So the run
+            # is emitted unchanged once it exists, and only a new runID builds it
+            # again (as in proxmoxvm).
+            _canJoin = _setUp and _ip != ""
+            _keepJoin = (_joinSpec?.pipelineRunName or "") != "" and ((_joinSpec?.runID or "") == _runID or not _canJoin)
+            _newJoinSpec = {
+                pipelineRunName = "{}-join".format(_xr)
+                crossplaneObjectName = "{}-join".format(_xr)
+                crossplaneNamespace = _xrNs
+                if _runID:
+                    runID = _runID
+                ansiblePlaybooks = ["sthings.rke.rke2_join_worker"]
+                # The server is in the inventory to be read, the play runs on
+                # `workers` only.
+                ansibleVarsInventory = [
+                    'initial_master_node+["{}"]'.format(_spec.server)
+                    "additional_master_nodes+[]"
+                    'workers+["{}"]'.format(_ip)
+                ]
+                ansibleVarsFile = [
+                    "rke2_join_require_kvm+-true"
+                    # Kata's node selector; its CronJob then installs it.
+                    'rke2_join_node_labels+-{"stuttgart-things.com/kata": "true"}'
+                    "rke2_join_wait_for_label+-katacontainers.io/kata-runtime=true"
+                ]
+                if _ansible?.joinCollections:
+                    installExtraCollections = "true"
+                    ansibleExtraCollections = _ansible.joinCollections
+            }
+            _joinRun = {
+                apiVersion = _group
+                kind = "AnsibleRun"
+                metadata = _meta("join", "{}-join".format(_xr), "" if _joined else "False")
+                spec = _joinSpec if _keepJoin else _newJoinSpec
+            }
+
+            # --- status ---------------------------------------------------------
+            _failed = lambda what: str, message: str -> str {
+                "{} failed: {}".format(what, message or "see its PipelineRun")
+            }
+            _message = "building the VM"
+            if _joined:
+                _message = ""
+            elif _join?.status?.succeeded == "False":
+                _message = _failed("the join", _join?.status?.message or "")
+            elif _keepJoin or _canJoin:
+                _message = "joining {}, then waiting for Kata".format(_spec.clusterName)
+            elif _vmShare?.ansibleSucceeded == "False":
+                _message = _failed("the setup of the VM", "")
+            elif _ip:
+                _message = "setting up the VM"
+            _status = {
+                apiVersion = oxr.apiVersion
+                kind = oxr.kind
+                metadata = {name = _xr, namespace = _xrNs}
+                status = {
+                    ready = _joined
+                    message = _message
+                    if _ip:
+                        ip = _ip
+                    if _vmShare?.vmId:
+                        vmId = str(_vmShare.vmId)
+                }
+            }
+
+            items = [_status, _vmXr] + ([_joinRun] if _keepJoin or _canJoin else [])
+
+    - step: automatically-detect-ready-composed-resources
+      functionRef:
+        name: function-auto-ready

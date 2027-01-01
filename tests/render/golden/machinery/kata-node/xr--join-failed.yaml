@@ -1,0 +1,102 @@
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: KataNode
+metadata:
+  name: kata-labul-2
+  namespace: default
+spec:
+  crossplane:
+    resourceRefs:
+    - apiVersion: resources.stuttgart-things.com/v1alpha1
+      kind: AnsibleRun
+      name: kata-labul-2-join
+    - apiVersion: resources.stuttgart-things.com/v1alpha1
+      kind: NativeProxmoxVM
+      name: kata-labul-2-vm
+status:
+  conditions:
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: WatchCircuitClosed
+    status: "True"
+    type: Responsive
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    reason: ReconcileSuccess
+    status: "True"
+    type: Synced
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    message: 'Unready resources: join, vm'
+    reason: Creating
+    status: "False"
+    type: Ready
+  ip: 10.0.0.20
+  message: 'the join failed: Tasks Completed: 2 (Failed: 1)'
+  ready: false
+  vmId: "300"
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: AnsibleRun
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: join
+  labels:
+    crossplane.io/composite: kata-labul-2
+  name: kata-labul-2-join
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: KataNode
+    name: kata-labul-2
+    uid: ef45730c-e35c-56be-8612-d390090899dd
+spec:
+  ansiblePlaybooks:
+  - sthings.rke.rke2_join_worker
+  ansibleVarsInventory:
+  - initial_master_node+["kata-labul.labul.sva.de"]
+  - additional_master_nodes+[]
+  - workers+["10.0.0.19"]
+  pipelineRunName: kata-labul-2-join
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: NativeProxmoxVM
+metadata:
+  annotations:
+    crossplane.io/composition-resource-name: vm
+  labels:
+    crossplane.io/composite: kata-labul-2
+  name: kata-labul-2-vm
+  namespace: default
+  ownerReferences:
+  - apiVersion: resources.stuttgart-things.com/v1alpha1
+    blockOwnerDeletion: true
+    controller: true
+    kind: KataNode
+    name: kata-labul-2
+    uid: ef45730c-e35c-56be-8612-d390090899dd
+spec:
+  ansible:
+    enabled: true
+    playbooks:
+    - sthings.baseos.setup
+    varsFile:
+    - manage_filesystem+-true
+    - lvm_root_sizing+-15%
+    - lvm_home_sizing+-5%
+    - update_packages+-true
+    - vm_hostname+-kata-labul-2
+  cloudInit:
+    ipv4Address: dhcp
+  environmentConfig: labul
+  vm:
+    agentEnabled: true
+    cpu: "8"
+    cpuType: host
+    disk: "200"
+    memory: "32768"
+    name: kata-labul-2
+    tags:
+    - plb_ignore
+    - shutdown-step1
+    tagsPolicy: Merge
+    templateVmId: "280"
