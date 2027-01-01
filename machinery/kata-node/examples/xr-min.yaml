@@ -1,0 +1,11 @@
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: KataNode
+metadata:
+  name: demo1-node2
+  namespace: default
+spec:
+  clusterName: demo1
+  server: demo1.example.com
+  vm:
+    templateVmId: "280"

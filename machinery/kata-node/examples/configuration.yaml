@@ -1,0 +1,7 @@
+---
+apiVersion: pkg.crossplane.io/v1
+kind: Configuration
+metadata:
+  name: kata-node
+spec:
+  package: ghcr.io/stuttgart-things/crossplane-configurations/kata-node:v0.1.0

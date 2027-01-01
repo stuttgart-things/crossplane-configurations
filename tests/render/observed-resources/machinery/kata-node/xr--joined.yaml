@@ -1,0 +1,33 @@
+# Joined: Ready, and the run is emitted unchanged.
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: NativeProxmoxVM
+metadata:
+  name: kata-labul-2-vm
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: vm
+status:
+  share:
+    ip: [10.0.0.20]
+    vmId: "300"
+    ansibleSucceeded: "True"
+  conditions:
+    - {type: Ready, status: "True", reason: Available}
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: AnsibleRun
+metadata:
+  name: kata-labul-2-join
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: join
+spec:
+  pipelineRunName: kata-labul-2-join
+  ansiblePlaybooks: [sthings.rke.rke2_join_worker]
+  # an older inventory: the run has to be emitted as it is
+  ansibleVarsInventory: ['initial_master_node+["kata-labul.labul.sva.de"]', 'additional_master_nodes+[]', 'workers+["10.0.0.19"]']
+status:
+  succeeded: "True"
+  message: ""
+  conditions:
+    - {type: Ready, status: "True", reason: Available}

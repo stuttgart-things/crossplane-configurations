@@ -63,6 +63,7 @@ spec:
                   - GithubArcController
                   - GithubRunnerSet
                   - HarvesterVM
+                  - KataNode
                   - ManagedNamespace
                   - MicroVM
                   - NativeProxmoxVM

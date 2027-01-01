@@ -1,0 +1,24 @@
+---
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: KataNode
+metadata:
+  name: demo1-node3
+  namespace: default
+spec:
+  environmentConfig: labul
+  clusterName: demo1
+  server: 10.0.0.10
+  vm:
+    cpu: "16"
+    memory: "65536"
+    disk: "400"
+    templateVmId: "280"
+    node: pve-02
+    tags:
+      - plb_ignore
+  ansible:
+    runID: "2"
+    varsFile:
+      - sthings_build_order+-demo1-node3
+    joinCollections:
+      - https://github.com/stuttgart-things/ansible/releases/download/sthings-rke-27.101.1634/sthings-rke-27.101.1634.tar.gz

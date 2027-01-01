@@ -1,0 +1,15 @@
+# The VM is set up: the join is composed with its IP, the XR is not Ready.
+apiVersion: resources.stuttgart-things.com/v1alpha1
+kind: NativeProxmoxVM
+metadata:
+  name: kata-labul-2-vm
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: vm
+status:
+  share:
+    ip: [10.0.0.20]
+    vmId: "300"
+    ansibleSucceeded: "True"
+  conditions:
+    - {type: Ready, status: "True", reason: Available}
