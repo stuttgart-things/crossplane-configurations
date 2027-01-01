@@ -178,6 +178,7 @@ spec:
         database: orders
         order: default/team-orders
         owner: group:default/hill-valley
+        uid: c2dee251-3de9-5f4f-89a8-d9db69bc6d4a
       kind: ConfigMap
       metadata:
         name: shared-orders-claim

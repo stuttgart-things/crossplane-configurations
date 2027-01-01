@@ -1,0 +1,51 @@
+# One reconcile after xr--reordered: the claim carries this order's uid now, and
+# the password must stay adopted instead of being generated.
+apiVersion: kubernetes.m.crossplane.io/v1alpha1
+kind: Object
+metadata:
+  name: snack-voting-claim
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: claim
+spec:
+  forProvider:
+    manifest:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: shared-snack-voting-claim
+status:
+  atProvider:
+    manifest:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: shared-snack-voting-claim
+      data:
+        owner: user:default/jdoe
+        database: snack_voting
+        order: default/snack-voting
+  conditions:
+  - type: Ready
+    status: 'True'
+    reason: Available
+  - type: Synced
+    status: 'True'
+    reason: ReconcileSuccess
+---
+apiVersion: vault.stuttgart-things.com/v1alpha1
+kind: VaultSecretSet
+metadata:
+  name: snack-voting-credentials
+  namespace: default
+  annotations:
+    crossplane.io/composition-resource-name: credentials
+spec:
+  secrets:
+  - path: clusters/apps-dev/shared-snack-voting
+    data:
+    - key: password
+      vaultRef:
+        mount: postgres
+        entry: clusters/apps-dev/shared-snack-voting
+        key: password

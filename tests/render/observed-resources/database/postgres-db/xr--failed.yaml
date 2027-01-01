@@ -88,6 +88,7 @@ status:
         owner: user:default/jdoe
         database: snack_voting
         order: default/snack-voting
+        uid: 8fb0bd10-9588-59eb-a736-b9cbb8171c97
   conditions:
   - type: Ready
     status: 'True'

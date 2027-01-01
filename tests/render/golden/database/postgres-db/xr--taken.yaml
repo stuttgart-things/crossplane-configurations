@@ -64,6 +64,7 @@ spec:
         database: snack_voting
         order: default/snack-voting
         owner: user:default/jdoe
+        uid: 8fb0bd10-9588-59eb-a736-b9cbb8171c97
       kind: ConfigMap
       metadata:
         name: shared-snack-voting-claim

@@ -61,6 +61,7 @@ spec:
         database: demo
         order: default/demo-db
         owner: ""
+        uid: b5ccd11b-c533-5723-9318-f364090171ca
       kind: ConfigMap
       metadata:
         name: demo-demo-claim

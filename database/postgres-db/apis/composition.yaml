@@ -97,12 +97,26 @@ spec:
             _claimed = (_claims[0]?.data or {}) if _claims and _claims[0] else {}
             _granted = _mine or ("owner" in _claimed and _claimed.owner == _owner)
             _refused = "owner" in _claimed and not _granted
+            # A claim written by another order (or before v0.3.1, without a uid)
+            # means an Orphan teardown left the password in Vault. Generating
+            # would overwrite it while the role still has the old one. Decided
+            # once, then read back from the composed set: the claim takes this
+            # order's uid as soon as it is ours.
+            _uid = oxr.metadata?.uid or ""
+            _ownSets = (_ocds?.credentials?.Resource?.spec?.secrets or []) if _mine else []
+            _adopted = [d for _s in _ownSets for d in (_s?.data or []) if d.key == "password" and d?.vaultRef]
+            _adopt = len(_adopted) > 0 if _mine else "owner" in _claimed and (_claimed?.uid or "") != _uid
             # Only the holder may change or remove it.
             _claim = _object("claim", {
                 apiVersion = "v1"
                 kind = "ConfigMap"
                 metadata = {name = _claimName, namespace = _pgNs}
-                data = {owner = _owner, database = _db, order = "{}/{}".format(_xrNs, _xr)}
+                data = {
+                    owner = _owner
+                    database = _db
+                    order = "{}/{}".format(_xrNs, _xr)
+                    if _uid: uid = _uid
+                }
             }, ["Observe", "Create"] + (["Update"] if _mine else []) + (["Delete"] if _mine and _drop else []), {
                 # A refused order must not become Ready.
                 policy = "DeriveFromCelQuery"
@@ -152,7 +166,12 @@ spec:
                     }
                 }
             }
+            # Rotation always generates: an adopted password would only be read
+            # again.
             _credentials = _secretSet("credentials", _entry, {
+                key = "password"
+                vaultRef = {mount = _mount, entry = _entry, key = "password", reread = False}
+            } if _adopt and not _rotate else {
                 key = "password"
                 generate = {length = 32, charset = "alphanumeric", regenerate = _rotate}
             })
