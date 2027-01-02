@@ -21,4 +21,4 @@ spec:
     varsFile:
       - sthings_build_order+-demo1-node3
     joinCollections:
-      - https://github.com/stuttgart-things/ansible/releases/download/sthings-rke-27.101.1634/sthings-rke-27.101.1634.tar.gz
+      - https://github.com/stuttgart-things/ansible/releases/download/sthings-rke-27.101.1636/sthings-rke-27.101.1636.tar.gz

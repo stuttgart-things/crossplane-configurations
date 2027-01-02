@@ -51,7 +51,7 @@ metadata:
     uid: ef45730c-e35c-56be-8612-d390090899dd
 spec:
   ansibleExtraCollections:
-  - https://github.com/stuttgart-things/ansible/releases/download/sthings-rke-27.101.1634/sthings-rke-27.101.1634.tar.gz
+  - https://github.com/stuttgart-things/ansible/releases/download/sthings-rke-27.101.1636/sthings-rke-27.101.1636.tar.gz
   ansiblePlaybooks:
   - sthings.rke.rke2_join_worker
   ansibleVarsFile:
