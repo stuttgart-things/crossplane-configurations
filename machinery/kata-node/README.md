@@ -5,7 +5,8 @@ namespaced `KataNode` XR: more room for [micro-vm](../micro-vm/) orders
 ([ADR 0010](https://github.com/stuttgart-things/machinery-order-service/blob/main/docs/adr/0010-wait-for-capacity.md),
 step 2).
 
-> **Not tested on a cluster yet**, only rendered.
+> Tested on `kata-labul` (2027-01-02): node joined, Kata installed, an ordered
+> micro-VM runs on it. Not tested: a teardown.
 
 ```yaml
 apiVersion: resources.stuttgart-things.com/v1alpha1
@@ -51,7 +52,7 @@ failed.
 
 - On the management cluster: the preconditions of [proxmoxvm](../proxmoxvm/) and
   [ansible-run](../../cicd/ansible-run/). The `sthings.rke` collection has to
-  contain `rke2_join_worker` (>= 27.101.1634), from the environment or through
+  contain `rke2_join_worker` (>= 27.101.1636), from the environment or through
   `ansible.joinCollections`.
 - On the cluster: RKE2 with Cilium and Kata from `infra/kata` of
   stuttgart-things/flux >= v1.302.0 with `KATA_RECONCILE: "true"`. Without it the
