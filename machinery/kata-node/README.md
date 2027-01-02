@@ -5,8 +5,8 @@ namespaced `KataNode` XR: more room for [micro-vm](../micro-vm/) orders
 ([ADR 0010](https://github.com/stuttgart-things/machinery-order-service/blob/main/docs/adr/0010-wait-for-capacity.md),
 step 2).
 
-> Tested on `kata-labul` (2027-01-01): node joined, Kata installed, a Kata pod runs
-> on it. Not tested: a teardown, and an ordered micro-VM on the new node.
+> Tested on `kata-labul` (2027-01-02): node joined, Kata installed, an ordered
+> micro-VM runs on it. Not tested: a teardown.
 
 ```yaml
 apiVersion: resources.stuttgart-things.com/v1alpha1
